@@ -48,17 +48,16 @@ class PrincipalDashboardSession {
     return PrincipalDashboardSession(
       date: json['date']?.toString() ?? '',
       time: json['time']?.toString() ?? '',
-      className: _normalizeDisplayText(
+      className: _normalizeDashboardLabel(
         json['class'],
-        fallback: _normalizeDisplayText(
+        fallback: _normalizeDashboardLabel(
           json['LibelleClasse'],
-          fallback:
-              _normalizeDisplayText(json['CodeClasse'], fallback: 'Classe'),
+          fallback: _normalizeDashboardLabel(json['CodeClasse'], fallback: '—'),
         ),
       ),
-      subject: _normalizeDisplayText(
+      subject: _normalizeDashboardLabel(
         json['subject'],
-        fallback: _normalizeDisplayText(
+        fallback: _normalizeDashboardLabel(
           json['libelle_matiere'],
           fallback: _normalizeSubjectFallback(json['CodeMatiere']),
         ),
@@ -147,7 +146,7 @@ class PrincipalAttendanceData {
       json['class'],
       fallback: _normalizeDisplayText(
         json['LibelleClasse'],
-        fallback: _normalizeDisplayText(json['CodeClasse'], fallback: 'Classe'),
+        fallback: _normalizeDisplayText(json['CodeClasse'], fallback: '—'),
       ),
     );
     final subject = _normalizeDisplayText(
@@ -231,9 +230,17 @@ String _normalizeDisplayText(Object? value, {String fallback = ''}) {
   return safeValue;
 }
 
+String _normalizeDashboardLabel(Object? value, {String fallback = ''}) {
+  final label = _normalizeDisplayText(value);
+  if (label.isEmpty || RegExp(r'^[-–—]+$').hasMatch(label)) {
+    return fallback;
+  }
+  return label;
+}
+
 String _normalizeSubjectFallback(Object? codeMatiere) {
   final code = codeMatiere?.toString().trim().toUpperCase() ?? '';
-  if (code.isEmpty) return 'Matière';
+  if (code.isEmpty || RegExp(r'^[-–—]+$').hasMatch(code)) return '—';
 
   switch (code) {
     case 'MAH':

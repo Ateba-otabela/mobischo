@@ -10,7 +10,7 @@ void main() {
     test('sends the existing form contract without an attachment', () async {
       late http.Request request;
       final client = MockClient((incoming) async {
-        request = incoming as http.Request;
+        request = incoming;
         return http.Response(
           jsonEncode({'status': 'success'}),
           200,
@@ -32,7 +32,8 @@ void main() {
       final payload = Uri.splitQueryString(request.body);
       expect(request.method, 'POST');
       expect(request.url.path, '/api/school_manager');
-      expect(request.headers['content-type'], contains('application/x-www-form-urlencoded'));
+      expect(request.headers['content-type'],
+          contains('application/x-www-form-urlencoded'));
       expect(payload, {
         'action': 'INSERT_CONVOCATION',
         'code': 'TEACHER-1',

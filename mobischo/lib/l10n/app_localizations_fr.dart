@@ -45,6 +45,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connectionError => 'Erreur de connexion. Veuillez réessayer.';
 
   @override
+  String get loginServerError =>
+      'Le serveur a rencontré une erreur. La connexion n’a pas pu aboutir. Veuillez réessayer plus tard.';
+
+  @override
+  String get loginSessionError =>
+      'La session n’a pas pu être enregistrée sur cet appareil. Veuillez réessayer.';
+
+  @override
+  String get defaultPasswordSecurityTitle =>
+      'Alerte de sécurité : mot de passe par défaut détecté';
+
+  @override
+  String get defaultPasswordSecurityMessage =>
+      'Votre compte utilise toujours son mot de passe par défaut, ce qui peut augmenter le risque d’un accès non autorisé à votre compte et aux informations sensibles qui y sont associées.\n\nPour votre protection, nous vous recommandons fortement de modifier immédiatement votre mot de passe par défaut par un mot de passe fort et unique.';
+
+  @override
+  String get defaultPasswordSecurityPrompt =>
+      'Veuillez choisir la suite que vous souhaitez donner.';
+
+  @override
+  String get changePasswordNow => 'Modifier le mot de passe maintenant';
+
+  @override
+  String get continueToDashboard => 'Continuer vers le tableau de bord';
+
+  @override
   String get dashboard => 'Tableau de bord';
 
   @override
@@ -894,6 +920,50 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get passwordChangeError =>
       'Erreur lors de la modification du mot de passe.';
+
+  @override
+  String get backButton => 'Retour';
+
+  @override
+  String get currentPasswordRequired => 'Saisissez votre mot de passe actuel.';
+
+  @override
+  String get newPasswordRequired => 'Saisissez un nouveau mot de passe.';
+
+  @override
+  String get confirmPasswordRequired => 'Confirmez votre nouveau mot de passe.';
+
+  @override
+  String get passwordMinimumLength =>
+      'Le mot de passe doit contenir au moins 8 caractères.';
+
+  @override
+  String get passwordUppercaseRequired =>
+      'Le mot de passe doit contenir une lettre majuscule.';
+
+  @override
+  String get passwordLowercaseRequired =>
+      'Le mot de passe doit contenir une lettre minuscule.';
+
+  @override
+  String get passwordNumberRequired =>
+      'Le mot de passe doit contenir un chiffre.';
+
+  @override
+  String get passwordSpecialCharacterRequired =>
+      'Le mot de passe doit contenir un caractère spécial.';
+
+  @override
+  String get passwordSpacesNotAllowed =>
+      'Le mot de passe ne peut pas contenir d’espaces.';
+
+  @override
+  String get passwordDefaultNotAllowed =>
+      'Le mot de passe par défaut n’est pas autorisé.';
+
+  @override
+  String get passwordRequirementsHint =>
+      'Au moins 8 caractères, avec une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces sont interdits.';
 
   @override
   String get clickToEdit => 'Cliquez pour modifier';

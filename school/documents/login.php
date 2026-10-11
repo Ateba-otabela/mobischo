@@ -42,6 +42,12 @@
             return;
         }
 
+        if (mb_strlen($new_password, 'UTF-8') < 8) {
+            echo json_encode("Error");
+            $db->close();
+            return;
+        }
+
         $db->begin_transaction();
         try {
             $current_password = (string) ($_POST['current_password'] ?? '');

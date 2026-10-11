@@ -445,7 +445,8 @@ class _CreateConvocationState extends State<CreateConvocation> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  uiText(context, 'selectStudentAndCompleteFields'),
+                                  uiText(context,
+                                      'selectStudentAndCompleteFields'),
                                 ),
                               ),
                             );
@@ -476,7 +477,7 @@ class _CreateConvocationState extends State<CreateConvocation> {
     });
 
     try {
-      final result = await AcademicServices.insertConvocations(
+      await AcademicServices.insertConvocations(
         widget.user.code,
         studentCodes,
         motif,
@@ -484,35 +485,24 @@ class _CreateConvocationState extends State<CreateConvocation> {
         course,
         date,
         codeClasse: widget.codeClasse ??
-          widget.student?.CodeClasse ??
-          (_availableStudents.isNotEmpty
-            ? _availableStudents.first.CodeClasse
-            : null),
+            widget.student?.CodeClasse ??
+            (_availableStudents.isNotEmpty
+                ? _availableStudents.first.CodeClasse
+                : null),
       );
 
       if (!mounted) return;
 
-      final success = result.toLowerCase().contains('success');
-      if (success) {
-        if (widget.returnToList) {
-          Fluttertoast.showToast(msg: uiText(context, 'convocationSaved'));
-          Navigator.pop(context, true);
-          return;
-        }
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ConvocationSuccess(user: widget.user),
-          ),
-        );
+      if (widget.returnToList) {
+        Fluttertoast.showToast(msg: uiText(context, 'convocationSaved'));
+        Navigator.pop(context, true);
         return;
       }
 
-      debugPrint('Convocation creation failed: $result');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(uiText(context, 'convocationSaveFailed')),
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ConvocationSuccess(user: widget.user),
         ),
       );
     } catch (error) {
@@ -530,7 +520,8 @@ class _CreateConvocationState extends State<CreateConvocation> {
         debugPrint(
           'Convocation save failed: '
           'status=${error.statusCode ?? 'network'}; '
-          'network=${error.isNetworkError}.',
+          'network=${error.isNetworkError}; '
+          'safeMessage=${error.safeMessage ?? 'none'}.',
         );
       } else {
         debugPrint(

@@ -170,6 +170,48 @@ abstract class AppLocalizations {
   /// **'Connection error. Please try again.'**
   String get connectionError;
 
+  /// No description provided for @loginServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server encountered an error. Login could not be completed. Please try again later.'**
+  String get loginServerError;
+
+  /// No description provided for @loginSessionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session couldn\'t be saved on this device. Please try again.'**
+  String get loginSessionError;
+
+  /// No description provided for @defaultPasswordSecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security Alert: Default Password Detected'**
+  String get defaultPasswordSecurityTitle;
+
+  /// No description provided for @defaultPasswordSecurityMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is still using its default password, which may increase the risk of unauthorized access to your account and the sensitive information associated with it.\n\nFor your protection, we strongly recommend changing your default password immediately to a strong, unique password.'**
+  String get defaultPasswordSecurityMessage;
+
+  /// No description provided for @defaultPasswordSecurityPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose how you would like to proceed.'**
+  String get defaultPasswordSecurityPrompt;
+
+  /// No description provided for @changePasswordNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password Now'**
+  String get changePasswordNow;
+
+  /// No description provided for @continueToDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to Dashboard'**
+  String get continueToDashboard;
+
   /// No description provided for @dashboard.
   ///
   /// In en, this message translates to:
@@ -1735,6 +1777,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not change the password.'**
   String get passwordChangeError;
+
+  /// No description provided for @backButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get backButton;
+
+  /// No description provided for @currentPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password.'**
+  String get currentPasswordRequired;
+
+  /// No description provided for @newPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a new password.'**
+  String get newPasswordRequired;
+
+  /// No description provided for @confirmPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your new password.'**
+  String get confirmPasswordRequired;
+
+  /// No description provided for @passwordMinimumLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters.'**
+  String get passwordMinimumLength;
+
+  /// No description provided for @passwordUppercaseRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must contain an uppercase letter.'**
+  String get passwordUppercaseRequired;
+
+  /// No description provided for @passwordLowercaseRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must contain a lowercase letter.'**
+  String get passwordLowercaseRequired;
+
+  /// No description provided for @passwordNumberRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must contain a number.'**
+  String get passwordNumberRequired;
+
+  /// No description provided for @passwordSpecialCharacterRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must contain a special character.'**
+  String get passwordSpecialCharacterRequired;
+
+  /// No description provided for @passwordSpacesNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Password cannot contain spaces.'**
+  String get passwordSpacesNotAllowed;
+
+  /// No description provided for @passwordDefaultNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Password cannot be the default password.'**
+  String get passwordDefaultNotAllowed;
+
+  /// No description provided for @passwordRequirementsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters, including uppercase and lowercase letters, a number, and a special character. Spaces are not allowed.'**
+  String get passwordRequirementsHint;
 
   /// No description provided for @clickToEdit.
   ///

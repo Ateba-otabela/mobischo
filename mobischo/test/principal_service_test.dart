@@ -23,6 +23,66 @@ void main() {
       expect(session.subject, 'Mathématiques');
       expect(session.teacher, 'Enseignant');
     });
+
+    test('keeps each attendance session class and subject from its own payload',
+        () {
+      final sessions = [
+        PrincipalDashboardSession.fromJson({
+          'date': '2026-09-24',
+          'time': '08:05',
+          'class': 'Form 4',
+          'subject': 'Biology',
+        }),
+        PrincipalDashboardSession.fromJson({
+          'date': '2026-09-24',
+          'time': '09:00',
+          'class': 'Form 5',
+          'subject': 'Chemistry',
+        }),
+      ];
+
+      expect(
+        sessions.map((session) => session.className).toList(),
+        ['Form 4', 'Form 5'],
+      );
+      expect(
+        sessions.map((session) => session.subject).toList(),
+        ['Biology', 'Chemistry'],
+      );
+    });
+
+    test('uses a neutral fallback when class or subject data is missing', () {
+      final session = PrincipalDashboardSession.fromJson({});
+
+      expect(session.className, '—');
+      expect(session.subject, '—');
+    });
+
+    test('uses actual labels when primary class and subject fields are dashes',
+        () {
+      final session = PrincipalDashboardSession.fromJson({
+        'class': '-',
+        'LibelleClasse': 'Form 3',
+        'subject': '-',
+        'libelle_matiere': 'Biology',
+      });
+
+      expect(session.className, 'Form 3');
+      expect(session.subject, 'Biology');
+    });
+
+    test('does not use a dash-only subject code as the subject label', () {
+      for (final subjectCode in ['-', '–', '—']) {
+        final session = PrincipalDashboardSession.fromJson({
+          'subject': '',
+          'libelle_matiere': '',
+          'CodeMatiere': subjectCode,
+        });
+
+        expect(session.subject, '—');
+        expect(session.subject, isNot('-'));
+      }
+    });
   });
 
   group('PrincipalAttendanceData', () {

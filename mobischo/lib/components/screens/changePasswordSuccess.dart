@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:mobischo/components/screens/principal_encadreur/principal_shell.dart';
 import 'package:mobischo/utils/custom_button.dart';
 import 'package:mobischo/home.dart';
 import 'package:mobischo/models/user.dart';
@@ -101,13 +102,14 @@ class _ChangePasswordSuccessState extends State<ChangePasswordSuccess> {
                           (route) => false,
                         );
                       } else {
+                        final destination =
+                            PrincipalShell.usesPrincipalShellFor(
+                                    widget.user.account_type)
+                                ? PrincipalShell(user: widget.user)
+                                : Home(user: widget.user, selectedPage: 0);
                         Navigator.push(
                           context,
-                          MaterialPageRoute(
-                              builder: (context) => Home(
-                                    user: widget.user,
-                                    selectedPage: 0,
-                                  )),
+                          MaterialPageRoute(builder: (_) => destination),
                         );
                       }
                     }),

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
@@ -90,19 +91,37 @@ class MobileAuthTest extends TestCase
 
     public function test_parent_login_returns_mobile_token_without_text_password(): void
     {
+        $password = 'secret-parent';
         $user = $this->createUser([
             'code' => 'parent-001',
             'login' => 'parent.demo',
             'account_type' => 'parent',
-            'text_password' => 'secret-parent',
-            'password' => bcrypt('secret-parent'),
+            'text_password' => $password,
+            'password' => bcrypt($password),
             'CodeEtablissement' => 'school-a',
         ]);
+
+        $loggedStages = [];
+        Log::shouldReceive('info')
+            ->times(11)
+            ->withArgs(function ($message, $context) use ($password, &$loggedStages) {
+                $serializedContext = json_encode($context);
+                if (is_array($context) && isset($context['stage'])) {
+                    $loggedStages[] = $context['stage'];
+                }
+
+                return $message === 'Mobile login stage'
+                    && is_array($context)
+                    && !str_contains((string) $serializedContext, $password)
+                    && !array_key_exists('token', $context)
+                    && !array_key_exists('ai_token', $context)
+                    && !array_key_exists('text_password', $context);
+            });
 
         $response = $this->postJson('/api/mobile/login', [
             'action' => 'LOGIN',
             'login' => 'parent.demo',
-            'text_password' => 'secret-parent',
+            'text_password' => $password,
         ]);
 
         $response->assertOk();
@@ -112,6 +131,14 @@ class MobileAuthTest extends TestCase
         $this->assertSame('parent', $payload[0]['account_type']);
         $this->assertSame('parent-001', $payload[0]['code']);
         $this->assertArrayNotHasKey('text_password', $payload[0]);
+
+        // Verify the 6 targeted stages were logged in sequence
+        $this->assertContains('request_received', $loggedStages);
+        $this->assertContains('user_lookup_completed', $loggedStages);
+        $this->assertContains('password_verification_completed', $loggedStages);
+        $this->assertContains('token_creation_started', $loggedStages);
+        $this->assertContains('token_creation_completed', $loggedStages);
+        $this->assertContains('response_prepared', $loggedStages);
 
         $token = $payload[0]['token'];
         $this->assertNotEmpty($token);
@@ -128,6 +155,157 @@ class MobileAuthTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/ai/chat', ['message' => 'Où voir les absences de mon enfant ?'])
             ->assertForbidden();
+    }
+
+    public function test_invalid_credentials_keep_the_existing_error_response(): void
+    {
+        $this->createUser([
+            'code' => 'parent-invalid-login',
+            'login' => 'parent.invalid',
+            'account_type' => 'parent',
+            'text_password' => 'expected-password',
+            'password' => bcrypt('expected-password'),
+        ]);
+
+        $loggedStages = [];
+        Log::shouldReceive('info')
+            ->atLeast()->once()
+            ->withArgs(function ($message, $context) use (&$loggedStages) {
+                if (is_array($context) && isset($context['stage'])) {
+                    $loggedStages[$context['stage']] = $context;
+                }
+                return true;
+            });
+
+        // 1. Invalid password
+        $response = $this->postJson('/api/mobile/login', [
+            'action' => 'LOGIN',
+            'login' => 'parent.invalid',
+            'text_password' => 'wrong-password',
+        ]);
+
+        $response->assertOk();
+        $this->assertSame('Error', $response->json());
+        $this->assertArrayHasKey('password_verification_completed', $loggedStages);
+        $this->assertFalse($loggedStages['password_verification_completed']['password_matched']);
+
+        // 2. Non-existent login
+        $responseUnknown = $this->postJson('/api/mobile/login', [
+            'action' => 'LOGIN',
+            'login' => 'unknown.user',
+            'text_password' => 'any-password',
+        ]);
+
+        $responseUnknown->assertOk();
+        $this->assertSame('Error', $responseUnknown->json());
+        $this->assertArrayHasKey('user_lookup_completed', $loggedStages);
+        $this->assertFalse($loggedStages['user_lookup_completed']['user_found']);
+    }
+
+    public function test_token_table_failure_returns_correlated_generic_error_and_redacts_secrets(): void
+    {
+        $password = 'mobile-login-private-password';
+        $this->createUser([
+            'code' => 'parent-token-failure',
+            'login' => 'parent.token-failure',
+            'account_type' => 'parent',
+            'text_password' => $password,
+            'password' => bcrypt($password),
+        ]);
+
+        Schema::dropIfExists('personal_access_tokens');
+        Log::spy();
+
+        $response = $this->postJson('/api/mobile/login', [
+            'action' => 'LOGIN',
+            'login' => 'parent.token-failure',
+            'text_password' => $password,
+        ]);
+
+        $response->assertStatus(500)->assertExactJson([
+            'message' => 'The server encountered an error.',
+            'request_id' => $response->json('request_id'),
+        ]);
+        $this->assertNotEmpty($response->json('request_id'));
+        $this->assertStringNotContainsString($password, $response->getContent());
+
+        $loggedContext = null;
+        Log::shouldHaveReceived('error')
+            ->once()
+            ->with('Mobile login failed', \Mockery::on(function ($context) use (&$loggedContext) {
+                $loggedContext = $context;
+                return is_array($context)
+                    && ($context['stage'] ?? null) === 'create_mobile_token'
+                    && ($context['last_completed_stage'] ?? null) === 'token_creation_started'
+                    && ($context['error_category'] ?? null) === 'database_error'
+                    && ($context['request_id'] ?? null) !== ''
+                    && ($context['mobile_token_created'] ?? null) === false;
+            }));
+
+        $this->assertSame($response->json('request_id'), $loggedContext['request_id']);
+        $this->assertStringNotContainsString($password, $loggedContext['message']);
+        $this->assertStringNotContainsString('SQL:', $loggedContext['message']);
+        $this->assertStringNotContainsString('mobile-login-private-password', json_encode($loggedContext));
+        $this->assertNotEmpty($loggedContext['file']);
+        $this->assertIsInt($loggedContext['line']);
+    }
+
+    public function test_principal_ai_token_failure_is_logged_after_mobile_token_creation(): void
+    {
+        $password = 'principal-login-private-password';
+        $this->createUser([
+            'code' => 'principal-ai-token-failure',
+            'login' => 'principal.ai-token-failure',
+            'account_type' => 'principal',
+            'text_password' => $password,
+            'password' => bcrypt($password),
+            'CodeEtablissement' => 'school-a',
+        ]);
+        DB::statement(<<<'SQL'
+CREATE TRIGGER fail_principal_ai_token
+BEFORE INSERT ON personal_access_tokens
+WHEN NEW.name = 'mobischo-principal-ai'
+BEGIN
+    SELECT RAISE(ABORT, 'simulated AI token failure');
+END;
+SQL);
+        Log::spy();
+
+        $response = $this->postJson('/api/mobile/login', [
+            'action' => 'LOGIN',
+            'login' => 'principal.ai-token-failure',
+            'text_password' => $password,
+        ]);
+
+        $response->assertStatus(500)->assertJson([
+            'message' => 'The server encountered an error.',
+        ]);
+        $this->assertNotEmpty($response->json('request_id'));
+        $this->assertStringNotContainsString($password, $response->getContent());
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'name' => 'mobischo-mobile',
+        ]);
+
+        $loggedContext = null;
+        Log::shouldHaveReceived('error')
+            ->once()
+            ->with('Mobile login failed', \Mockery::on(function ($context) use (&$loggedContext) {
+                $loggedContext = $context;
+                return is_array($context)
+                    && ($context['stage'] ?? null) === 'create_ai_token'
+                    && ($context['last_completed_stage'] ?? null) === 'ai_token_creation_started'
+                    && ($context['error_category'] ?? null) === 'database_error'
+                    && ($context['mobile_token_created'] ?? null) === true
+                    && ($context['ai_token_created'] ?? null) === false;
+            }));
+
+        $this->assertSame($response->json('request_id'), $loggedContext['request_id']);
+        $this->assertStringNotContainsString($password, $loggedContext['message']);
+        $this->assertStringNotContainsString('simulated AI token failure', $loggedContext['message']);
+        $this->assertArrayNotHasKey('token', $loggedContext);
+        $this->assertArrayNotHasKey('ai_token', $loggedContext);
+        $this->assertNotEmpty($loggedContext['file']);
+        $this->assertIsInt($loggedContext['line']);
     }
 
     public function test_mobile_login_diagnostic_is_secret_gated_and_returns_only_checkpoints(): void
@@ -171,6 +349,12 @@ class MobileAuthTest extends TestCase
                 'hash_password_match' => true,
                 'mobile_eligible' => true,
                 'ai_eligible' => false,
+                'personal_access_tokens_table_exists' => true,
+                'tokenable_id_column_exists' => true,
+                'tokenable_id_type' => 'integer',
+                'users_code_column_exists' => true,
+                'users_code_type' => 'varchar',
+                'tokenable_id_compatible_with_user_code' => false,
             ]);
     }
 

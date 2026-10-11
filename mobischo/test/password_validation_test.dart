@@ -6,26 +6,48 @@ void main() {
     test('accepts a strong password', () {
       expect(
         validateStrongPassword('StrongPass1!Secure'),
-        isNull,
+        isEmpty,
       );
     });
 
-    test('reports each missing requirement clearly', () {
+    test('rejects a seven-character password for minimum length', () {
       expect(
-        validateStrongPassword('short'),
-        'Password must be at least 12 characters; Password must contain an uppercase letter; Password must contain a number; Password must contain a special character',
+        validateStrongPassword('Aa1!bcd'),
+        [PasswordValidationError.minimumLength],
       );
+    });
 
+    test('accepts an eight-character password when complexity rules pass', () {
+      expect(
+        validateStrongPassword('Aa1!bcde'),
+        isEmpty,
+      );
+    });
+
+    test('reports missing complexity requirements', () {
+      expect(
+        validateStrongPassword('abcdefghi'),
+        [
+          PasswordValidationError.uppercaseLetter,
+          PasswordValidationError.number,
+          PasswordValidationError.specialCharacter,
+        ],
+      );
       expect(
         validateStrongPassword('ABCDEF12345678!'),
-        'Password must contain a lowercase letter',
+        [PasswordValidationError.lowercaseLetter],
       );
     });
 
     test('rejects the default password', () {
       expect(
         validateStrongPassword('00000000'),
-        'Password must be at least 12 characters; Password must contain an uppercase letter; Password must contain a lowercase letter; Password must contain a special character; Password cannot be 00000000',
+        [
+          PasswordValidationError.uppercaseLetter,
+          PasswordValidationError.lowercaseLetter,
+          PasswordValidationError.specialCharacter,
+          PasswordValidationError.defaultPassword,
+        ],
       );
     });
   });

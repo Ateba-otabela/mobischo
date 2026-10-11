@@ -10,8 +10,8 @@ use App\Models\Convocation;
 use App\Models\Note;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class EncadreurPrincipalScopeApiTest extends TestCase
@@ -298,7 +298,7 @@ class EncadreurPrincipalScopeApiTest extends TestCase
         ])->assertUnprocessable();
     }
 
-    public function test_principal_can_create_convocation_for_any_class_in_own_school_only(): void
+    public function test_principal_and_teacher_can_create_convocations_without_document_path_and_keep_scopes(): void
     {
         [, $classB, $classOut] = $this->createSchoolClasses();
 
@@ -325,6 +325,18 @@ class EncadreurPrincipalScopeApiTest extends TestCase
             'account_type' => 'enseignant',
             'CodeEtablissement' => 'SCHOOL-1',
         ]);
+        User::create([
+            'code' => 'PARENT-CONV',
+            'nom' => 'Parent',
+            'prenom' => 'Convocation',
+            'sex' => 'F',
+            'login' => 'parentconvocation',
+            'contacts' => '333',
+            'password' => bcrypt('secret'),
+            'account_type' => 'parent',
+            'admin' => false,
+            'CodeEtablissement' => 'SCHOOL-1',
+        ]);
 
         Enseignement::create([
             'CodeEnseignement' => 'ENS-B',
@@ -348,6 +360,7 @@ class EncadreurPrincipalScopeApiTest extends TestCase
             'dateinscription' => '2024-09-01',
             'Nom' => 'Student',
             'Prenom' => 'School One',
+            'code' => 'PARENT-CONV',
         ]);
         Eleve::create([
             'CodeEleve' => 'ELE-X',
@@ -357,6 +370,20 @@ class EncadreurPrincipalScopeApiTest extends TestCase
             'Nom' => 'Student',
             'Prenom' => 'School Two',
         ]);
+
+        Schema::dropIfExists('convocations');
+        Schema::create('convocations', function (Blueprint $table) {
+            $table->id();
+            $table->string('code')->nullable();
+            $table->string('CodeEleve')->nullable();
+            $table->string('motif')->nullable();
+            $table->string('description')->nullable();
+            $table->string('CodeEnseignement')->nullable();
+            $table->string('CodeMatiere')->nullable();
+            $table->string('dateConvocation')->nullable();
+            $table->timestamps();
+        });
+        $this->assertFalse(Schema::hasColumn('convocations', 'document_path'));
 
         $response = $this->post('/api/school_manager', [
             'action' => 'INSERT_CONVOCATION',
@@ -375,7 +402,61 @@ class EncadreurPrincipalScopeApiTest extends TestCase
             'CodeEleve' => 'ELE-B',
             'CodeEnseignement' => 'ENS-B',
             'CodeMatiere' => 'MAT-B',
-            'document_path' => null,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => 'PARENT-CONV',
+        ]);
+
+        $teacherResponse = $this->post('/api/school_manager', [
+            'action' => 'INSERT_CONVOCATION',
+            'code' => 'TEACHER-CONV',
+            'CodeEleves' => json_encode(['ELE-B']),
+            'CodeClasse' => $classB->CodeClasse,
+            'CodeEnseignement' => 'ENS-B',
+            'motif' => 'Indiscipline',
+            'description' => 'Teacher convocation test',
+            'dateConvocation' => '2026-10-01',
+        ]);
+
+        $teacherResponse->assertOk()->assertExactJson(['status' => 'success']);
+        $this->assertDatabaseHas('convocations', [
+            'code' => 'TEACHER-CONV',
+            'CodeEleve' => 'ELE-B',
+            'CodeEnseignement' => 'ENS-B',
+        ]);
+
+        $this->post('/api/school_manager', [
+            'action' => 'INSERT_CONVOCATION',
+            'code' => 'TEACHER-CONV',
+            'CodeEleves' => json_encode(['ELE-X']),
+            'CodeClasse' => $classB->CodeClasse,
+            'CodeEnseignement' => 'ENS-B',
+            'motif' => 'Indiscipline',
+            'description' => 'Wrong class student test',
+            'dateConvocation' => '2026-10-01',
+        ])->assertUnprocessable()->assertExactJson([
+            'error' => 'Un ou plusieurs élèves ne correspondent pas à la classe.',
+        ]);
+
+        $this->post('/api/school_manager', [
+            'action' => 'INSERT_CONVOCATION',
+            'code' => 'PR-CONV',
+            'CodeEleves' => json_encode(['ELE-B']),
+            'CodeClasse' => $classB->CodeClasse,
+            'CodeEnseignement' => 'ENS-B',
+            'motif' => 'Indiscipline',
+            'description' => 'Invalid date test',
+            'dateConvocation' => '10/01/2026',
+        ])->assertUnprocessable()->assertExactJson([
+            'error' => 'La date de convocation est invalide.',
+        ]);
+
+        $this->post('/api/school_manager', [
+            'action' => 'INSERT_CONVOCATION',
+            'code' => 'PR-CONV',
+            'CodeEleves' => json_encode(['ELE-B']),
+        ])->assertUnprocessable()->assertExactJson([
+            'error' => 'Les champs de convocation sont obligatoires.',
         ]);
 
         $crossSchoolResponse = $this->postJson('/api/school_manager', [
@@ -390,70 +471,7 @@ class EncadreurPrincipalScopeApiTest extends TestCase
         ]);
 
         $crossSchoolResponse->assertForbidden();
-        $this->assertSame(1, Convocation::where('code', 'PR-CONV')->count());
-    }
-
-    public function test_principal_convocation_attachment_is_stored_and_returned_in_listing(): void
-    {
-        [, $classB] = $this->createSchoolClasses();
-        Storage::fake('public');
-
-        User::create([
-            'code' => 'PR-FILE',
-            'nom' => 'Principal',
-            'prenom' => 'File',
-            'sex' => 'M',
-            'login' => 'principalfile',
-            'contacts' => '111',
-            'password' => bcrypt('secret'),
-            'account_type' => 'principal',
-            'admin' => false,
-            'CodeEtablissement' => 'SCHOOL-1',
-        ]);
-        Enseignement::create([
-            'CodeEnseignement' => 'ENS-FILE',
-            'CodeMatiere' => 'MAT-FILE',
-            'code' => 'TEACHER-FILE',
-            'CodeClasse' => $classB->CodeClasse,
-            'CodeEtablissement' => 'SCHOOL-1',
-        ]);
-        Eleve::create([
-            'CodeEleve' => 'ELE-FILE',
-            'CodeAnnee' => 'AN-1',
-            'CodeClasse' => $classB->CodeClasse,
-            'dateinscription' => '2024-09-01',
-            'Nom' => 'Student',
-            'Prenom' => 'Attachment',
-        ]);
-
-        $this->post('/api/school_manager', [
-            'action' => 'INSERT_CONVOCATION',
-            'code' => 'PR-FILE',
-            'CodeEleves' => json_encode(['ELE-FILE']),
-            'CodeClasse' => $classB->CodeClasse,
-            'CodeEnseignement' => 'ENS-FILE',
-            'motif' => 'Indiscipline',
-            'description' => 'Convocation with attachment',
-            'dateConvocation' => '2026-10-01',
-            'document' => UploadedFile::fake()->create(
-                'convocation.pdf',
-                16,
-                'application/pdf'
-            ),
-        ])->assertOk()->assertJsonPath('status', 'success');
-
-        $convocation = Convocation::where('code', 'PR-FILE')->firstOrFail();
-        $this->assertNotEmpty($convocation->document_path);
-        Storage::disk('public')->assertExists($convocation->document_path);
-
-        $listing = $this->postJson('/api/school_manager', [
-            'action' => 'GET_TEACHER_CONVOCATIONS',
-            'code' => 'PR-FILE',
-        ])->assertOk()->assertJsonCount(1);
-        $this->assertStringEndsWith(
-            Storage::disk('public')->url($convocation->document_path),
-            $listing->json('0.document_url')
-        );
+        $this->assertSame(2, Convocation::count());
     }
 
     public function test_encadreur_cannot_access_unassigned_class_details_or_cross_school_data(): void

@@ -213,74 +213,278 @@ class API extends Controller
 
     public function mobileLogin(Request $request)
     {
-        $action = strtoupper((string) $request->input('action', ''));
+        $requestId = \Illuminate\Support\Str::uuid()->toString();
+        $stage = 'request_received';
+        $lastCompletedStage = 'request_received';
+        $login = '';
+        $textPassword = '';
+        $mobileToken = null;
+        $aiToken = null;
+        $mobileTokenCreated = false;
+        $aiTokenCreated = false;
+        $recordStage = static function (string $stageName, array $details = []) use ($requestId, &$lastCompletedStage): void {
+            \Illuminate\Support\Facades\Log::info('Mobile login stage', [
+                'request_id' => $requestId,
+                'stage' => $stageName,
+            ] + $details);
+            $lastCompletedStage = $stageName;
+        };
 
-        if ($action !== 'LOGIN') {
-            return response()->json('Error');
+        $recordStage('request_received');
+        try {
+            $stage = 'validate_action';
+            $action = strtoupper((string) $request->input('action', ''));
+            if ($action === 'CHANGE PASSWORD') {
+                return $this->mobileChangePassword($request);
+            }
+
+            $actionValid = $action === 'LOGIN';
+            $recordStage('validate_action', ['action_valid' => $actionValid]);
+
+            if (!$actionValid) {
+                $stage = 'invalid_request_response';
+                $recordStage('invalid_request_response');
+                return response()->json('Error');
+            }
+
+            $stage = 'read_credentials';
+            $login = trim((string) $request->input('login', ''));
+            $textPassword = trim((string) $request->input('text_password', ''));
+            $credentialsPresent = $login !== '' && $textPassword !== '';
+            $recordStage('read_credentials', [
+                'login_present' => $login !== '',
+                'password_present' => $textPassword !== '',
+            ]);
+
+            if (!$credentialsPresent) {
+                $stage = 'invalid_request_response';
+                $recordStage('invalid_request_response');
+                return response()->json('Error');
+            }
+
+            $stage = 'find_user';
+            $user = User::where('login', $login)->first();
+            $userFound = $user !== null;
+            $recordStage('user_lookup_completed', ['user_found' => $userFound]);
+
+            if (!$userFound) {
+                $stage = 'invalid_credentials_response';
+                $recordStage('invalid_credentials_response');
+                return response()->json('Error');
+            }
+
+            $stage = 'check_password';
+            $storedTextPassword = (string) ($user->text_password ?? '');
+            $storedPasswordHash = (string) ($user->password ?? '');
+
+            $matchesLegacyPassword = $storedTextPassword !== ''
+                && (hash_equals($storedTextPassword, $textPassword)
+                    || strcasecmp($storedTextPassword, $textPassword) === 0);
+
+            $matchesHash = $storedPasswordHash !== ''
+                && Hash::check($textPassword, $storedPasswordHash);
+            $passwordMatched = $matchesLegacyPassword || $matchesHash;
+            $recordStage('password_verification_completed', [
+                'password_matched' => $passwordMatched,
+                'legacy_password_match' => $matchesLegacyPassword,
+                'hash_password_match' => $matchesHash,
+            ]);
+
+            if (!$passwordMatched) {
+                $stage = 'invalid_credentials_response';
+                $recordStage('invalid_credentials_response');
+                return response()->json('Error');
+            }
+
+            $stage = 'check_mobile_eligibility';
+            $mobileEligible = $this->isMobileEligibleUser($user);
+            $recordStage('mobile_eligibility_completed', [
+                'mobile_eligible' => $mobileEligible,
+            ]);
+            if (!$mobileEligible) {
+                $stage = 'ineligible_user_response';
+                $recordStage('ineligible_user_response');
+                return response()->json('Error');
+            }
+
+            $stage = 'create_mobile_token';
+            $recordStage('token_creation_started', ['token_name' => 'mobischo-mobile']);
+            $mobileToken = $user->createToken(
+                'mobischo-mobile',
+                ['mobischo:mobile']
+            )->plainTextToken;
+            $mobileTokenCreated = true;
+            $recordStage('token_creation_completed', [
+                'token_name' => 'mobischo-mobile',
+                'created' => true,
+            ]);
+
+            $stage = 'check_principal_ai_eligibility';
+            $aiToken = null;
+            $principalAiEligible = (new \App\Services\PrincipalContextService())
+                ->canUsePrincipalAi($user);
+            $recordStage('principal_ai_eligibility_completed', [
+                'eligible' => $principalAiEligible,
+            ]);
+
+            if ($principalAiEligible) {
+                $stage = 'create_ai_token';
+                $recordStage('ai_token_creation_started', ['token_name' => 'mobischo-principal-ai']);
+                $aiToken = $user->createToken(
+                    'mobischo-principal-ai',
+                    ['ai:chat']
+                )->plainTextToken;
+                $aiTokenCreated = true;
+            }
+            $recordStage('ai_token_creation_completed', [
+                'eligible' => $principalAiEligible,
+                'created' => $aiTokenCreated,
+            ]);
+
+            $stage = 'build_response';
+            $userPayload = [
+                'nom' => (string) ($user->nom ?? ''),
+                'prenom' => (string) ($user->prenom ?? ''),
+                'contacts' => (string) ($user->contacts ?? ''),
+                'sex' => (string) ($user->sex ?? ''),
+                'email' => (string) ($user->email ?? ''),
+                'login' => (string) ($user->login ?? ''),
+                'code' => (string) ($user->code ?? ''),
+                'account_type' => (string) ($user->account_type ?? ''),
+                'address' => (string) ($user->address ?? ''),
+                'admin' => (string) ($user->admin ?? '0'),
+                'CodeEtablissement' => (string) ($user->CodeEtablissement ?? ''),
+                'token' => $mobileToken,
+                'ai_token' => $aiToken,
+                'must_change_password' => $storedTextPassword === '00000000',
+            ];
+
+            $recordStage('response_prepared', [
+                'mobile_token_created' => $mobileTokenCreated,
+                'ai_token_created' => $aiTokenCreated,
+            ]);
+            return response()->json([$userPayload]);
+        } catch (\Throwable $exception) {
+            $errorCategory = 'server_error';
+            if ($exception instanceof \Illuminate\Database\QueryException || $exception instanceof \PDOException) {
+                $errorCategory = 'database_error';
+            } elseif ($exception instanceof \Illuminate\Contracts\Encryption\DecryptException) {
+                $errorCategory = 'encryption_error';
+            } elseif ($exception instanceof \Illuminate\Validation\ValidationException) {
+                $errorCategory = 'validation_error';
+            } elseif ($exception instanceof \InvalidArgumentException) {
+                $errorCategory = 'invalid_argument_error';
+            }
+
+            $exceptionMessage = $exception->getMessage();
+            if (preg_match('/SQLSTATE\[([A-Z0-9]+)\]/i', $exceptionMessage, $sqlStateMatch)) {
+                $safeMessage = 'SQLSTATE[' . strtoupper($sqlStateMatch[1]) . ']: Database operation failed.';
+            } else {
+                $safeMessage = preg_replace(
+                    '/\s*\(SQL:\s.*$/si',
+                    ' (SQL details redacted)',
+                    $exceptionMessage
+                ) ?? '';
+            }
+            foreach ([$login, $textPassword, $mobileToken, $aiToken] as $sensitiveValue) {
+                if (is_string($sensitiveValue) && $sensitiveValue !== '') {
+                    $safeMessage = str_replace($sensitiveValue, '[REDACTED]', $safeMessage);
+                }
+            }
+            $diagnosticKey = (string) config('services.mobile_login_diagnostic_key', '');
+            if ($diagnosticKey !== '') {
+                $safeMessage = str_replace($diagnosticKey, '[REDACTED]', $safeMessage);
+            }
+            $safeMessage = preg_replace('/[\r\n\t]+/', ' ', $safeMessage) ?? '';
+            $safeMessage = mb_substr(trim($safeMessage), 0, 240);
+
+            \Illuminate\Support\Facades\Log::error('Mobile login failed', [
+                'request_id' => $requestId,
+                'stage' => $stage,
+                'last_completed_stage' => $lastCompletedStage,
+                'exception' => get_class($exception),
+                'error_category' => $errorCategory,
+                'message' => $safeMessage,
+                'file' => basename($exception->getFile()),
+                'line' => $exception->getLine(),
+                'mobile_token_created' => $mobileTokenCreated,
+                'ai_token_created' => $aiTokenCreated,
+            ]);
+
+            return response()->json([
+                'message' => 'The server encountered an error.',
+                'request_id' => $requestId,
+            ], 500);
+        }
+    }
+
+    private function mobileChangePassword(Request $request)
+    {
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'login' => ['required', 'string'],
+            'current_password' => ['required', 'string'],
+            'new_password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/[0-9]/',
+                'regex:/[^A-Za-z0-9]/',
+                'not_regex:/\s/',
+                'not_in:00000000',
+            ],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'The given data was invalid.',
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
-        $login = trim((string) $request->input('login', ''));
-        $textPassword = trim((string) $request->input('text_password', ''));
-
-        if ($login === '' || $textPassword === '') {
-            return response()->json('Error');
-        }
+        $validated = $validator->validated();
+        $login = trim((string) $validated['login']);
+        $currentPassword = (string) $validated['current_password'];
+        $newPassword = (string) $validated['new_password'];
 
         $user = User::where('login', $login)->first();
-
-        if (!$user) {
-            return response()->json('Error');
+        if ($user === null) {
+            return response()->json([
+                'message' => 'The current password is incorrect.',
+                'errors' => [
+                    'current_password' => ['The current password is incorrect.'],
+                ],
+            ], 422);
         }
 
         $storedTextPassword = (string) ($user->text_password ?? '');
         $storedPasswordHash = (string) ($user->password ?? '');
-
         $matchesLegacyPassword = $storedTextPassword !== ''
-            && (hash_equals($storedTextPassword, $textPassword) || strcasecmp($storedTextPassword, $textPassword) === 0);
-
-        $matchesHash = $storedPasswordHash !== '' && Hash::check($textPassword, $storedPasswordHash);
+            && hash_equals($storedTextPassword, $currentPassword);
+        $matchesHash = $storedPasswordHash !== ''
+            && Hash::check($currentPassword, $storedPasswordHash);
 
         if (!$matchesLegacyPassword && !$matchesHash) {
-            return response()->json('Error');
+            return response()->json([
+                'message' => 'The current password is incorrect.',
+                'errors' => [
+                    'current_password' => ['The current password is incorrect.'],
+                ],
+            ], 422);
         }
 
-        if (!$this->isMobileEligibleUser($user)) {
-            return response()->json('Error');
-        }
+        $user->password = Hash::make($newPassword);
+        $user->text_password = null;
+        $user->save();
 
-        $mobileToken = $user->createToken('mobischo-mobile', ['mobischo:mobile'])
-            ->plainTextToken;
-
-        $aiToken = null;
-        if ((new \App\Services\PrincipalContextService())->canUsePrincipalAi($user)) {
-            $aiToken = $user->createToken('mobischo-principal-ai', ['ai:chat'])
-                ->plainTextToken;
-        }
-
-        $userPayload = [
-            'nom' => (string) ($user->nom ?? ''),
-            'prenom' => (string) ($user->prenom ?? ''),
-            'contacts' => (string) ($user->contacts ?? ''),
-            'sex' => (string) ($user->sex ?? ''),
-            'email' => (string) ($user->email ?? ''),
-            'login' => (string) ($user->login ?? ''),
-            'code' => (string) ($user->code ?? ''),
-            'account_type' => (string) ($user->account_type ?? ''),
-            'address' => (string) ($user->address ?? ''),
-            'admin' => (string) ($user->admin ?? '0'),
-            'CodeEtablissement' => (string) ($user->CodeEtablissement ?? ''),
-            'token' => $mobileToken,
-            'ai_token' => $aiToken,
-            'must_change_password' => $storedTextPassword === '00000000',
-        ];
-
-        return response()->json([$userPayload]);
+        return response()->json('Success');
     }
 
     public function mobileLoginDiagnostic(Request $request)
     {
-        $diagnosticKey = (string) config('services.mobile_login_diagnostic_key', '');
-        $providedKey = (string) $request->header('X-Mobile-Login-Diagnostic-Key', '');
+        $diagnosticKey = trim((string) config('services.mobile_login_diagnostic_key', ''));
+        $providedKey = trim((string) $request->header('X-Mobile-Login-Diagnostic-Key', ''));
 
         if ($diagnosticKey === '' || $providedKey === '' || !hash_equals($diagnosticKey, $providedKey)) {
             return response()->json(['message' => 'Not found.'], 404);
@@ -300,6 +504,7 @@ class API extends Controller
             && (hash_equals($storedTextPassword, $textPassword) || strcasecmp($storedTextPassword, $textPassword) === 0);
         $hashPasswordMatch = $user !== null && $storedPasswordHash !== ''
             && Hash::check($textPassword, $storedPasswordHash);
+        $schemaDiagnostic = $this->mobileLoginSchemaDiagnostic();
 
         return response()->json([
             'action_valid' => $actionValid,
@@ -309,7 +514,79 @@ class API extends Controller
             'hash_password_match' => $hashPasswordMatch,
             'mobile_eligible' => $user !== null && $this->isMobileEligibleUser($user),
             'ai_eligible' => $user !== null && (new \App\Services\PrincipalContextService())->canUsePrincipalAi($user),
-        ]);
+        ] + $schemaDiagnostic);
+    }
+
+    private function mobileLoginSchemaDiagnostic(): array
+    {
+        $tokenTableExists = Schema::hasTable('personal_access_tokens');
+        $tokenableColumnExists = $tokenTableExists
+            && Schema::hasColumn('personal_access_tokens', 'tokenable_id');
+        $userCodeColumnExists = Schema::hasColumn('users', 'code');
+        $tokenableIdType = null;
+        $userCodeType = null;
+
+        if (DB::connection()->getDriverName() === 'mysql') {
+            $columns = DB::select(
+                'SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE '
+                .'FROM information_schema.COLUMNS '
+                .'WHERE TABLE_SCHEMA = DATABASE() '
+                .'AND ((TABLE_NAME = ? AND COLUMN_NAME = ?) '
+                .'OR (TABLE_NAME = ? AND COLUMN_NAME = ?))',
+                ['personal_access_tokens', 'tokenable_id', 'users', 'code']
+            );
+
+            foreach ($columns as $column) {
+                if ($column->TABLE_NAME === 'personal_access_tokens') {
+                    $tokenableIdType = strtolower((string) $column->DATA_TYPE);
+                } elseif ($column->TABLE_NAME === 'users') {
+                    $userCodeType = strtolower((string) $column->DATA_TYPE);
+                }
+            }
+        } elseif (DB::connection()->getDriverName() === 'sqlite') {
+            foreach ([
+                'personal_access_tokens' => 'tokenable_id',
+                'users' => 'code',
+            ] as $table => $columnName) {
+                if (!Schema::hasTable($table)) {
+                    continue;
+                }
+
+                foreach (DB::select("PRAGMA table_info('{$table}')") as $column) {
+                    if ($column->name === $columnName) {
+                        if ($table === 'personal_access_tokens') {
+                            $tokenableIdType = strtolower((string) $column->type);
+                        } else {
+                            $userCodeType = strtolower((string) $column->type);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        $stringTypes = [
+            'char',
+            'character varying',
+            'longtext',
+            'mediumtext',
+            'text',
+            'tinytext',
+            'varchar',
+            'uuid',
+        ];
+
+        return [
+            'personal_access_tokens_table_exists' => $tokenTableExists,
+            'tokenable_id_column_exists' => $tokenableColumnExists,
+            'tokenable_id_type' => $tokenableIdType,
+            'users_code_column_exists' => $userCodeColumnExists,
+            'users_code_type' => $userCodeType,
+            'tokenable_id_compatible_with_user_code' => $tokenableIdType === null || $userCodeType === null
+                ? null
+                : in_array($tokenableIdType, $stringTypes, true)
+                    && in_array($userCodeType, $stringTypes, true),
+        ];
     }
 
     public function mobileLogout(Request $request)
@@ -969,12 +1246,31 @@ class API extends Controller
 
             $todaySessions = $todayAttendance
                 ->groupBy(function ($record) {
-                    return $record->DateEnreg . '|' . $record->CodeEnseignement . '|' . $record->HeureMatiere;
+                    return $record->DateEnreg . '|'
+                        . $record->CodeEnseignement . '|'
+                        . $record->CodeClasse . '|'
+                        . $record->CodeMatiere . '|'
+                        . $record->HeureMatiere;
                 })
-                ->map(function ($sessionRecords, $key) use ($schoolCode) {
-                    $codeEnseignement = (string) ($sessionRecords->first()->CodeEnseignement ?? '');
+                ->map(function ($sessionRecords) use ($schoolCode) {
+                    $attendance = $sessionRecords->first();
+                    $codeEnseignement = (string) ($attendance->CodeEnseignement ?? '');
+                    $codeClasse = (string) ($attendance->CodeClasse ?? '');
+                    $codeMatiere = trim((string) ($attendance->CodeMatiere ?? ''));
                     $course = $codeEnseignement !== ''
                         ? Enseignement::where('CodeEnseignement', '=', $codeEnseignement)
+                            ->where('CodeClasse', '=', $codeClasse)
+                            ->where('CodeEtablissement', '=', $schoolCode)
+                            ->first()
+                        : null;
+                    if ($codeMatiere === '') {
+                        $codeMatiere = (string) ($course->CodeMatiere ?? '');
+                    }
+                    $class = Classe::where('CodeClasse', '=', $codeClasse)
+                        ->where('CodeEtablissement', '=', $schoolCode)
+                        ->first();
+                    $subject = $codeMatiere !== ''
+                        ? Matiere::where('CodeMatiere', '=', $codeMatiere)
                             ->where('CodeEtablissement', '=', $schoolCode)
                             ->first()
                         : null;
@@ -999,11 +1295,13 @@ class API extends Controller
                     $teacherSummary = $this->resolveTeacherSummaryForCourse($course);
 
                     return [
-                        'date' => (string) ($sessionRecords->first()->DateEnreg ?? $today),
-                        'time' => (string) ($sessionRecords->first()->HeureMatiere ?? ''),
+                        'date' => (string) ($attendance->DateEnreg ?? $today),
+                        'time' => (string) ($attendance->HeureMatiere ?? ''),
                         'CodeEnseignement' => $codeEnseignement,
-                        'class' => (string) ($course ? ($course->classe->LibelleClasse ?? '') : ''),
-                        'subject' => (string) ($course && $course->matiere ? ($course->matiere->LibelleMatiere ?? '') : ''),
+                        'CodeClasse' => $codeClasse,
+                        'CodeMatiere' => $codeMatiere,
+                        'class' => (string) ($class->LibelleClasse ?? ''),
+                        'subject' => (string) ($subject->LibelleMatiere ?? ''),
                         'teacher' => $teacherSummary['full_name'] ?? '',
                         'present' => $present,
                         'absent' => $absent,
@@ -1411,10 +1709,6 @@ class API extends Controller
         }
 
         if($action == 'INSERT_CONVOCATION'){
-            $request->validate([
-                'document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            ]);
-
             $code = trim((string) $request->input('code', ''));
             $codeClasse = trim((string) $request->input('CodeClasse', ''));
             $codeEnseignement = trim((string) $request->input('CodeEnseignement', ''));
@@ -1503,45 +1797,27 @@ class API extends Controller
                 return response()->json(['error' => 'Un ou plusieurs élèves ne correspondent pas à la classe.'], 422);
             }
 
-            $documentPath = null;
-            if ($request->hasFile('document')) {
-                $documentPath = $request->file('document')->store('convocations', 'public');
-                if ($documentPath === false) {
-                    return response()->json(['error' => 'Le document n’a pas pu être enregistré.'], 500);
+            DB::transaction(function () use (
+                $code,
+                $codeEnseignement,
+                $enseignement,
+                $motif,
+                $description,
+                $dateConvocation,
+                $students
+            ) {
+                foreach ($students as $student) {
+                    Convocation::create([
+                        'code' => $code,
+                        'CodeEleve' => $student->CodeEleve,
+                        'motif' => $motif,
+                        'description' => $description,
+                        'CodeEnseignement' => $codeEnseignement,
+                        'CodeMatiere' => $enseignement->CodeMatiere,
+                        'dateConvocation' => $dateConvocation,
+                    ]);
                 }
-            }
-
-            try {
-                DB::transaction(function () use (
-                    $code,
-                    $codeEnseignement,
-                    $enseignement,
-                    $motif,
-                    $description,
-                    $dateConvocation,
-                    $students,
-                    $documentPath
-                ) {
-                    foreach ($students as $student) {
-                        Convocation::create([
-                            'code' => $code,
-                            'CodeEleve' => $student->CodeEleve,
-                            'motif' => $motif,
-                            'description' => $description,
-                            'CodeEnseignement' => $codeEnseignement,
-                            'CodeMatiere' => $enseignement->CodeMatiere,
-                            'dateConvocation' => $dateConvocation,
-                            'document_path' => $documentPath,
-                        ]);
-                    }
-                });
-            } catch (\Throwable $exception) {
-                if ($documentPath !== null) {
-                    Storage::disk('public')->delete($documentPath);
-                }
-
-                throw $exception;
-            }
+            });
 
             $schoolCode = trim((string) (($creator->CodeEtablissement ?? '') ?: ($enseignement->CodeEtablissement ?? '')));
             $dispatcher = new NotificationDispatchService();

@@ -1,27 +1,37 @@
-String? validateStrongPassword(String password) {
-  final failures = <String>[];
+enum PasswordValidationError {
+  minimumLength,
+  uppercaseLetter,
+  lowercaseLetter,
+  number,
+  specialCharacter,
+  spaces,
+  defaultPassword,
+}
 
-  if (password.length < 12) {
-    failures.add('Password must be at least 12 characters');
+List<PasswordValidationError> validateStrongPassword(String password) {
+  final failures = <PasswordValidationError>[];
+
+  if (password.length < 8) {
+    failures.add(PasswordValidationError.minimumLength);
   }
   if (!RegExp(r'[A-Z]').hasMatch(password)) {
-    failures.add('Password must contain an uppercase letter');
+    failures.add(PasswordValidationError.uppercaseLetter);
   }
   if (!RegExp(r'[a-z]').hasMatch(password)) {
-    failures.add('Password must contain a lowercase letter');
+    failures.add(PasswordValidationError.lowercaseLetter);
   }
   if (!RegExp(r'[0-9]').hasMatch(password)) {
-    failures.add('Password must contain a number');
+    failures.add(PasswordValidationError.number);
   }
   if (!RegExp(r'[^A-Za-z0-9]').hasMatch(password)) {
-    failures.add('Password must contain a special character');
+    failures.add(PasswordValidationError.specialCharacter);
   }
   if (password.contains(RegExp(r'\s'))) {
-    failures.add('Password cannot contain spaces');
+    failures.add(PasswordValidationError.spaces);
   }
   if (password == '00000000') {
-    failures.add('Password cannot be 00000000');
+    failures.add(PasswordValidationError.defaultPassword);
   }
 
-  return failures.isEmpty ? null : failures.join('; ');
+  return failures;
 }

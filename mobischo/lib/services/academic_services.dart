@@ -3,7 +3,6 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:mobischo/models/class.dart';
 import 'package:http/http.dart' as http;
@@ -54,7 +53,9 @@ class AcademicServices {
         'La classe sélectionnée n’est pas autorisée.',
         'Un ou plusieurs élèves ne correspondent pas à la classe.',
       };
-      return message is String && safeMessages.contains(message) ? message : null;
+      return message is String && safeMessages.contains(message)
+          ? message
+          : null;
     } on FormatException {
       return null;
     }

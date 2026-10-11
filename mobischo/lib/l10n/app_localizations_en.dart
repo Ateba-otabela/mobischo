@@ -45,6 +45,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionError => 'Connection error. Please try again.';
 
   @override
+  String get loginServerError =>
+      'The server encountered an error. Login could not be completed. Please try again later.';
+
+  @override
+  String get loginSessionError =>
+      'Your session couldn\'t be saved on this device. Please try again.';
+
+  @override
+  String get defaultPasswordSecurityTitle =>
+      'Security Alert: Default Password Detected';
+
+  @override
+  String get defaultPasswordSecurityMessage =>
+      'Your account is still using its default password, which may increase the risk of unauthorized access to your account and the sensitive information associated with it.\n\nFor your protection, we strongly recommend changing your default password immediately to a strong, unique password.';
+
+  @override
+  String get defaultPasswordSecurityPrompt =>
+      'Please choose how you would like to proceed.';
+
+  @override
+  String get changePasswordNow => 'Change Password Now';
+
+  @override
+  String get continueToDashboard => 'Continue to Dashboard';
+
+  @override
   String get dashboard => 'Dashboard';
 
   @override
@@ -879,6 +905,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordChangeError => 'Could not change the password.';
+
+  @override
+  String get backButton => 'Back';
+
+  @override
+  String get currentPasswordRequired => 'Enter your current password.';
+
+  @override
+  String get newPasswordRequired => 'Enter a new password.';
+
+  @override
+  String get confirmPasswordRequired => 'Confirm your new password.';
+
+  @override
+  String get passwordMinimumLength => 'Password must be at least 8 characters.';
+
+  @override
+  String get passwordUppercaseRequired =>
+      'Password must contain an uppercase letter.';
+
+  @override
+  String get passwordLowercaseRequired =>
+      'Password must contain a lowercase letter.';
+
+  @override
+  String get passwordNumberRequired => 'Password must contain a number.';
+
+  @override
+  String get passwordSpecialCharacterRequired =>
+      'Password must contain a special character.';
+
+  @override
+  String get passwordSpacesNotAllowed => 'Password cannot contain spaces.';
+
+  @override
+  String get passwordDefaultNotAllowed =>
+      'Password cannot be the default password.';
+
+  @override
+  String get passwordRequirementsHint =>
+      'At least 8 characters, including uppercase and lowercase letters, a number, and a special character. Spaces are not allowed.';
 
   @override
   String get clickToEdit => 'Tap to edit';

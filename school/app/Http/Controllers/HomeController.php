@@ -80,7 +80,7 @@ class HomeController extends Controller
          # Validation
          $request->validate([
             'old_password' => 'required',
-            'new_password' => 'required|confirmed',
+            'new_password' => 'required|string|min:8|confirmed',
         ]);
 
         // dd('hello');

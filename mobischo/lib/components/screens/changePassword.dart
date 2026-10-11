@@ -3,7 +3,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:mobischo/components/screens/changePasswordSuccess.dart';
 import 'package:mobischo/utils/custom_button.dart';
@@ -14,15 +13,18 @@ import 'package:mobischo/utils/custom_theme.dart';
 import 'package:mobischo/utils/password_validation.dart';
 import 'package:mobischo/services/mobile_api_service.dart';
 import 'package:http/http.dart' as http;
+import 'package:mobischo/l10n/app_localizations.dart';
 import 'package:mobischo/l10n/ui_text.dart';
 
 class ChangePassword extends StatefulWidget {
   final User user;
   final Widget? postChangeDestination;
+  final http.Client? client;
   const ChangePassword({
     Key? key,
     required this.user,
     this.postChangeDestination,
+    this.client,
   }) : super(key: key);
 
   @override
@@ -49,6 +51,10 @@ class _ChangePasswordState extends State<ChangePassword> {
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (InterstitialAd ad) {
+            if (!mounted) {
+              ad.dispose();
+              return;
+            }
             _interstitialAd = ad;
             _numInterstitialLoadAttempts = 0;
             _interstitialAd!.setImmersiveMode(true);
@@ -60,7 +66,8 @@ class _ChangePasswordState extends State<ChangePassword> {
           onAdFailedToLoad: (LoadAdError error) {
             _numInterstitialLoadAttempts += 1;
             _interstitialAd = null;
-            if (_numInterstitialLoadAttempts < maxFailedLoadAttempts) {
+            if (mounted &&
+                _numInterstitialLoadAttempts < maxFailedLoadAttempts) {
               _createInterstitialAd();
             }
           },
@@ -70,44 +77,181 @@ class _ChangePasswordState extends State<ChangePassword> {
   final TextEditingController _new_password = TextEditingController();
   final TextEditingController _confirm_new_password = TextEditingController();
   final TextEditingController _password = TextEditingController();
-  String _error = '';
+  String? _currentPasswordError;
+  String? _newPasswordError;
+  String? _confirmationPasswordError;
+  String? _requestError;
   bool _isSubmitting = false;
+  bool _hasSubmitted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _password.addListener(_onCurrentPasswordChanged);
+    _new_password.addListener(_onNewPasswordChanged);
+    _confirm_new_password.addListener(_onConfirmationPasswordChanged);
+  }
+
+  @override
+  void dispose() {
+    _password
+      ..removeListener(_onCurrentPasswordChanged)
+      ..dispose();
+    _new_password
+      ..removeListener(_onNewPasswordChanged)
+      ..dispose();
+    _confirm_new_password
+      ..removeListener(_onConfirmationPasswordChanged)
+      ..dispose();
+    _interstitialAd?.dispose();
+    super.dispose();
+  }
+
+  void _onCurrentPasswordChanged() {
+    if (!_hasSubmitted && _requestError == null) return;
+    setState(() {
+      _requestError = null;
+      _currentPasswordError = _password.text.trim().isEmpty
+          ? AppLocalizations.of(context).currentPasswordRequired
+          : null;
+    });
+  }
+
+  void _onNewPasswordChanged() {
+    if (!_hasSubmitted && _requestError == null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _requestError = null;
+      _newPasswordError = _newPasswordValidationMessage(l10n);
+      _confirmationPasswordError = _confirmationValidationMessage(l10n);
+    });
+  }
+
+  void _onConfirmationPasswordChanged() {
+    if (!_hasSubmitted && _requestError == null) return;
+    setState(() {
+      _requestError = null;
+      _confirmationPasswordError =
+          _confirmationValidationMessage(AppLocalizations.of(context));
+    });
+  }
+
+  String? _newPasswordValidationMessage(AppLocalizations l10n) {
+    if (_new_password.text.isEmpty) return l10n.newPasswordRequired;
+
+    final messages = validateStrongPassword(_new_password.text)
+        .map((error) => _passwordErrorMessage(l10n, error))
+        .toList();
+    return messages.isEmpty ? null : messages.join('\n');
+  }
+
+  String? _confirmationValidationMessage(AppLocalizations l10n) {
+    if (_confirm_new_password.text.isEmpty) {
+      return l10n.confirmPasswordRequired;
+    }
+    if (_new_password.text != _confirm_new_password.text) {
+      return l10n.passwordMismatch;
+    }
+    return null;
+  }
+
+  String _passwordErrorMessage(
+    AppLocalizations l10n,
+    PasswordValidationError error,
+  ) {
+    switch (error) {
+      case PasswordValidationError.minimumLength:
+        return l10n.passwordMinimumLength;
+      case PasswordValidationError.uppercaseLetter:
+        return l10n.passwordUppercaseRequired;
+      case PasswordValidationError.lowercaseLetter:
+        return l10n.passwordLowercaseRequired;
+      case PasswordValidationError.number:
+        return l10n.passwordNumberRequired;
+      case PasswordValidationError.specialCharacter:
+        return l10n.passwordSpecialCharacterRequired;
+      case PasswordValidationError.spaces:
+        return l10n.passwordSpacesNotAllowed;
+      case PasswordValidationError.defaultPassword:
+        return l10n.passwordDefaultNotAllowed;
+    }
+  }
+
+  bool _validateFields() {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _hasSubmitted = true;
+      _requestError = null;
+      _currentPasswordError =
+          _password.text.trim().isEmpty ? l10n.currentPasswordRequired : null;
+      _newPasswordError = _newPasswordValidationMessage(l10n);
+      _confirmationPasswordError = _confirmationValidationMessage(l10n);
+    });
+
+    return _currentPasswordError == null &&
+        _newPasswordError == null &&
+        _confirmationPasswordError == null;
+  }
+
+  Widget _inlineError(String? message) {
+    if (message == null) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, left: 12, right: 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          message,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _safeServerMessage(String message) {
+    final trimmed = message
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
+        .trim();
+    return trimmed.length > 240 ? trimmed.substring(0, 240) : trimmed;
+  }
+
+  String _serverErrorMessage(http.Response response, AppLocalizations l10n) {
+    if (response.statusCode == 422 && response.body.trim().isNotEmpty) {
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final errors = decoded['errors'];
+          if (errors is Map<String, dynamic>) {
+            for (final value in errors.values) {
+              if (value is List && value.isNotEmpty && value.first is String) {
+                return _safeServerMessage(value.first as String);
+              }
+              if (value is String && value.trim().isNotEmpty) {
+                return _safeServerMessage(value);
+              }
+            }
+          }
+        }
+      } on FormatException {
+        return l10n.passwordChangeError;
+      }
+    }
+    return l10n.passwordChangeError;
+  }
 
   Future<void> changepassword(BuildContext cont) async {
     if (_isSubmitting) return;
 
-    if (_new_password.text == '' ||
-        _password.text == '' ||
-        _confirm_new_password.text == '') {
-      Fluttertoast.showToast(
-          msg: uiText(cont, 'emptyFields'),
-          toastLength: Toast.LENGTH_LONG,
-          gravity: ToastGravity.CENTER,
-          fontSize: 16.0);
-      return;
-    }
+    if (!_validateFields()) return;
 
-    if (_new_password.text != _confirm_new_password.text) {
-      Fluttertoast.showToast(
-          msg: uiText(cont, 'passwordMismatch'),
-          toastLength: Toast.LENGTH_LONG,
-          gravity: ToastGravity.CENTER,
-          fontSize: 16.0);
-      return;
-    }
-
-    final passwordValidationError = validateStrongPassword(_new_password.text);
-    if (passwordValidationError != null) {
-      Fluttertoast.showToast(
-        msg: passwordValidationError,
-        toastLength: Toast.LENGTH_LONG,
-        gravity: ToastGravity.CENTER,
-        fontSize: 16.0,
-      );
-      return;
-    }
-
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _requestError = null;
+    });
 
     const url = "https://mobischo.com/login.php";
     final map = <String, dynamic>{
@@ -115,38 +259,50 @@ class _ChangePasswordState extends State<ChangePassword> {
       'login': widget.user.login.toString(),
       'current_password': _password.text,
       'new_password': _new_password.text,
+      'new_password_confirmation': _confirm_new_password.text,
     };
 
     try {
-      final response = await http.post(Uri.parse(url), body: map);
+      final response = await (widget.client?.post(Uri.parse(url), body: map) ??
+              http.post(Uri.parse(url), body: map))
+          .timeout(const Duration(seconds: 20));
       dynamic decodedResponse;
 
       if (response.statusCode == 200 && response.body.trim().isNotEmpty) {
         try {
           decodedResponse = json.decode(response.body);
-        } catch (_) {
+        } on FormatException {
           decodedResponse = null;
         }
       }
 
+      if (!mounted) return;
+
       if (response.statusCode != 200 || decodedResponse != 'Success') {
-        Fluttertoast.showToast(
-          msg: uiText(cont, 'passwordChangeError'),
-          toastLength: Toast.LENGTH_SHORT,
-          gravity: ToastGravity.CENTER,
-          fontSize: 16.0,
-        );
+        setState(() {
+          _requestError =
+              _serverErrorMessage(response, AppLocalizations.of(context));
+        });
       } else {
-        widget.user.text_password = _new_password.text;
+        widget.user.text_password = '';
         final currentToken = MobileApiService.currentToken;
         if (currentToken != null && currentToken.isNotEmpty) {
           await MobileApiService.saveSession(widget.user, currentToken);
         }
+        if (!mounted) return;
+
         _password.clear();
         _new_password.clear();
         _confirm_new_password.clear();
 
         if (widget.postChangeDestination != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(uiText(context, 'passwordUpdatedSuccess')),
+              ),
+            );
           await Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               builder: (_) => widget.postChangeDestination!,
@@ -162,11 +318,13 @@ class _ChangePasswordState extends State<ChangePassword> {
           );
         }
       }
-    } catch (_) {
-      Fluttertoast.showToast(
-          msg: uiText(cont, 'connectionError'),
-          toastLength: Toast.LENGTH_LONG,
-          gravity: ToastGravity.CENTER);
+    } on Exception catch (error) {
+      debugPrint('Password change request failed (${error.runtimeType}).');
+      if (mounted) {
+        setState(() {
+          _requestError = AppLocalizations.of(context).connectionError;
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -176,23 +334,20 @@ class _ChangePasswordState extends State<ChangePassword> {
 
   @override
   Widget build(BuildContext context) {
-    final _formKey = GlobalKey<FormState>();
-    final isForcedPasswordChange = widget.postChangeDestination != null;
+    final l10n = AppLocalizations.of(context);
 
-    return WillPopScope(
-      onWillPop: () async => !isForcedPasswordChange,
+    return PopScope(
+      canPop: true,
       child: Scaffold(
         appBar: AppBar(
-          leading: isForcedPasswordChange
-              ? null
-              : IconButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(
-                    Icons.arrow_back_ios,
-                    color: CustomTheme.blue,
-                  )),
+          leading: IconButton(
+            tooltip: l10n.backButton,
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(
+              Icons.arrow_back_ios,
+              color: CustomTheme.blue,
+            ),
+          ),
           title: Text(
             uiText(context, 'myAccount'),
             style: Theme.of(context).textTheme.headlineMedium,
@@ -209,83 +364,92 @@ class _ChangePasswordState extends State<ChangePassword> {
             ),
           ],
         ),
-        body: Center(
-        child: Wrap(
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+        body: SingleChildScrollView(
+          child: Center(
+            child: Wrap(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: CustomTheme.getCardDecoration(),
-                    child: Column(
-                      children: [
-                        // Padding(
-                        //   padding: const EdgeInsets.only(bottom: 20.0),
-                        //   child: Text(
-                        //     'Modifiez votre mot de passe',
-                        //     style:
-                        //         Theme.of(context).textTheme.bodyMedium,
-                        //     textAlign: TextAlign.center,
-                        //   ),
-                        // ),
-                        CustomInput(
-                            controller: _password,
-                            hintText: 'username1234',
-                            labelText: uiText(context, 'password'),
-                            isPassword: true,
-                            prefixIcon: Icons.lock,
-                            surfixIcon: Icons.lock_outline_rounded,
-                            readOnly: false,
-                            borderColor: Colors.grey,
-                            helperText: ""),
-                        const SizedBox(
-                          height: 2,
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: CustomTheme.getCardDecoration(),
+                        child: Column(
+                          children: [
+                            // Padding(
+                            //   padding: const EdgeInsets.only(bottom: 20.0),
+                            //   child: Text(
+                            //     'Modifiez votre mot de passe',
+                            //     style:
+                            //         Theme.of(context).textTheme.bodyMedium,
+                            //     textAlign: TextAlign.center,
+                            //   ),
+                            // ),
+                            CustomInput(
+                                controller: _password,
+                                hintText: 'username1234',
+                                labelText: uiText(context, 'password'),
+                                isPassword: true,
+                                prefixIcon: Icons.lock,
+                                surfixIcon: Icons.lock_outline_rounded,
+                                readOnly: false,
+                                borderColor: Colors.grey,
+                                helperText: "",
+                                enablePasswordToggle: true),
+                            _inlineError(_currentPasswordError),
+                            const SizedBox(
+                              height: 2,
+                            ),
+                            CustomInput(
+                                controller: _new_password,
+                                hintText: '********',
+                                labelText: uiText(context, 'newPassword'),
+                                isPassword: true,
+                                prefixIcon: Icons.lock,
+                                surfixIcon: Icons.lock_outline_rounded,
+                                readOnly: false,
+                                borderColor: Colors.grey,
+                                helperText: l10n.passwordRequirementsHint,
+                                enablePasswordToggle: true),
+                            _inlineError(_newPasswordError),
+                            const SizedBox(
+                              height: 2,
+                            ),
+                            CustomInput(
+                                controller: _confirm_new_password,
+                                hintText: '********',
+                                labelText: uiText(context, 'confirmPassword'),
+                                isPassword: true,
+                                prefixIcon: Icons.lock,
+                                surfixIcon: Icons.lock_outline_rounded,
+                                readOnly: false,
+                                borderColor: Colors.grey,
+                                helperText: "",
+                                enablePasswordToggle: true),
+                            _inlineError(_confirmationPasswordError),
+                            _inlineError(_requestError),
+                            const SizedBox(
+                              height: 20,
+                            ),
+                            CustomButton(
+                                text: "Sauvegarder",
+                                loading: _isSubmitting,
+                                onPress: () => changepassword(context)),
+                            const SizedBox(
+                              height: 20,
+                            ),
+                          ],
                         ),
-                        CustomInput(
-                            controller: _new_password,
-                            hintText: '********',
-                            labelText: uiText(context, 'newPassword'),
-                            isPassword: true,
-                            prefixIcon: Icons.lock,
-                            surfixIcon: Icons.lock_outline_rounded,
-                            readOnly: false,
-                            borderColor: Colors.grey,
-                            helperText: ""),
-                        const SizedBox(
-                          height: 2,
-                        ),
-                        CustomInput(
-                            controller: _confirm_new_password,
-                            hintText: '********',
-                            labelText: uiText(context, 'confirmPassword'),
-                            isPassword: true,
-                            prefixIcon: Icons.lock,
-                            surfixIcon: Icons.lock_outline_rounded,
-                            readOnly: false,
-                            borderColor: Colors.grey,
-                            helperText: ""),
-                        const SizedBox(
-                          height: 20,
-                        ),
-                        CustomButton(
-                            text: "Sauvegarder",
-                            loading: _isSubmitting,
-                            onPress: () => changepassword(context)),
-                        const SizedBox(
-                          height: 20,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }

@@ -1,0 +1,235 @@
+﻿diff --git a/school/app/Http/Controllers/API.php b/school/app/Http/Controllers/API.php
+index b615c91..814f984 100644
+--- a/school/app/Http/Controllers/API.php
++++ b/school/app/Http/Controllers/API.php
+@@ -213,68 +213,99 @@ private function getInstitutionDiscoveryCatalog(): array
+ 
+     public function mobileLogin(Request $request)
+     {
+-        $action = strtoupper((string) $request->input('action', ''));
++        $stage = 'validate_request';
+ 
+-        if ($action !== 'LOGIN') {
+-            return response()->json('Error');
+-        }
+-
+-        $login = trim((string) $request->input('login', ''));
+-        $textPassword = trim((string) $request->input('text_password', ''));
+-
+-        if ($login === '' || $textPassword === '') {
+-            return response()->json('Error');
+-        }
++        try {
++            $action = strtoupper((string) $request->input('action', ''));
+ 
+-        $user = User::where('login', $login)->first();
+-
+-        if (!$user) {
+-            return response()->json('Error');
+-        }
+-
+-        $storedTextPassword = (string) ($user->text_password ?? '');
+-        $storedPasswordHash = (string) ($user->password ?? '');
+-
+-        $matchesLegacyPassword = $storedTextPassword !== ''
+-            && (hash_equals($storedTextPassword, $textPassword) || strcasecmp($storedTextPassword, $textPassword) === 0);
++            if ($action !== 'LOGIN') {
++                return response()->json('Error');
++            }
+ 
+-        $matchesHash = $storedPasswordHash !== '' && Hash::check($textPassword, $storedPasswordHash);
++            $login = trim((string) $request->input('login', ''));
++            $textPassword = trim((string) $request->input('text_password', ''));
+ 
+-        if (!$matchesLegacyPassword && !$matchesHash) {
+-            return response()->json('Error');
+-        }
++            if ($login === '' || $textPassword === '') {
++                return response()->json('Error');
++            }
+ 
+-        if (!$this->isMobileEligibleUser($user)) {
+-            return response()->json('Error');
+-        }
++            $stage = 'find_user';
++            $user = User::where('login', $login)->first();
+ 
+-        $mobileToken = $user->createToken('mobischo-mobile', ['mobischo:mobile'])
+-            ->plainTextToken;
++            if (!$user) {
++                return response()->json('Error');
++            }
++
++            $stage = 'check_password';
++            $storedTextPassword = (string) ($user->text_password ?? '');
++            $storedPasswordHash = (string) ($user->password ?? '');
++
++            $matchesLegacyPassword = $storedTextPassword !== ''
++                && (hash_equals($storedTextPassword, $textPassword)
++                    || strcasecmp($storedTextPassword, $textPassword) === 0);
++
++            $matchesHash = $storedPasswordHash !== ''
++                && Hash::check($textPassword, $storedPasswordHash);
++
++            if (!$matchesLegacyPassword && !$matchesHash) {
++                return response()->json('Error');
++            }
++
++            $stage = 'check_mobile_eligibility';
++            if (!$this->isMobileEligibleUser($user)) {
++                return response()->json('Error');
++            }
++
++            $stage = 'create_mobile_token';
++            $mobileToken = $user->createToken(
++                'mobischo-mobile',
++                ['mobischo:mobile']
++            )->plainTextToken;
++
++            $stage = 'check_principal_ai_eligibility';
++            $aiToken = null;
++
++            if ((new \App\Services\PrincipalContextService())
++                ->canUsePrincipalAi($user)) {
++                $stage = 'create_ai_token';
++                $aiToken = $user->createToken(
++                    'mobischo-principal-ai',
++                    ['ai:chat']
++                )->plainTextToken;
++            }
++
++            $stage = 'build_response';
++            $userPayload = [
++                'nom' => (string) ($user->nom ?? ''),
++                'prenom' => (string) ($user->prenom ?? ''),
++                'contacts' => (string) ($user->contacts ?? ''),
++                'sex' => (string) ($user->sex ?? ''),
++                'email' => (string) ($user->email ?? ''),
++                'login' => (string) ($user->login ?? ''),
++                'code' => (string) ($user->code ?? ''),
++                'account_type' => (string) ($user->account_type ?? ''),
++                'address' => (string) ($user->address ?? ''),
++                'admin' => (string) ($user->admin ?? '0'),
++                'CodeEtablissement' => (string) ($user->CodeEtablissement ?? ''),
++                'token' => $mobileToken,
++                'ai_token' => $aiToken,
++                'must_change_password' => $storedTextPassword === '00000000',
++            ];
++
++            return response()->json([$userPayload]);
++        } catch (\Throwable $exception) {
++            \Illuminate\Support\Facades\Log::error('Mobile login failed', [
++                'stage' => $stage,
++                'exception' => get_class($exception),
++                'message' => $exception->getMessage(),
++                'file' => $exception->getFile(),
++                'line' => $exception->getLine(),
++            ]);
+ 
+-        $aiToken = null;
+-        if ((new \App\Services\PrincipalContextService())->canUsePrincipalAi($user)) {
+-            $aiToken = $user->createToken('mobischo-principal-ai', ['ai:chat'])
+-                ->plainTextToken;
++            return response()->json([
++                'message' => 'The server encountered an error.',
++            ], 500);
+         }
+-
+-        $userPayload = [
+-            'nom' => (string) ($user->nom ?? ''),
+-            'prenom' => (string) ($user->prenom ?? ''),
+-            'contacts' => (string) ($user->contacts ?? ''),
+-            'sex' => (string) ($user->sex ?? ''),
+-            'email' => (string) ($user->email ?? ''),
+-            'login' => (string) ($user->login ?? ''),
+-            'code' => (string) ($user->code ?? ''),
+-            'account_type' => (string) ($user->account_type ?? ''),
+-            'address' => (string) ($user->address ?? ''),
+-            'admin' => (string) ($user->admin ?? '0'),
+-            'CodeEtablissement' => (string) ($user->CodeEtablissement ?? ''),
+-            'token' => $mobileToken,
+-            'ai_token' => $aiToken,
+-            'must_change_password' => $storedTextPassword === '00000000',
+-        ];
+-
+-        return response()->json([$userPayload]);
+     }
+ 
+     public function mobileLoginDiagnostic(Request $request)
+@@ -1411,10 +1442,6 @@ public function school_manager(Request $request)
+         }
+ 
+         if($action == 'INSERT_CONVOCATION'){
+-            $request->validate([
+-                'document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+-            ]);
+-
+             $code = trim((string) $request->input('code', ''));
+             $codeClasse = trim((string) $request->input('CodeClasse', ''));
+             $codeEnseignement = trim((string) $request->input('CodeEnseignement', ''));
+@@ -1503,45 +1530,27 @@ public function school_manager(Request $request)
+                 return response()->json(['error' => 'Un ou plusieurs ├⌐l├¿ves ne correspondent pas ├á la classe.'], 422);
+             }
+ 
+-            $documentPath = null;
+-            if ($request->hasFile('document')) {
+-                $documentPath = $request->file('document')->store('convocations', 'public');
+-                if ($documentPath === false) {
+-                    return response()->json(['error' => 'Le document nΓÇÖa pas pu ├¬tre enregistr├⌐.'], 500);
+-                }
+-            }
+-
+-            try {
+-                DB::transaction(function () use (
+-                    $code,
+-                    $codeEnseignement,
+-                    $enseignement,
+-                    $motif,
+-                    $description,
+-                    $dateConvocation,
+-                    $students,
+-                    $documentPath
+-                ) {
+-                    foreach ($students as $student) {
+-                        Convocation::create([
+-                            'code' => $code,
+-                            'CodeEleve' => $student->CodeEleve,
+-                            'motif' => $motif,
+-                            'description' => $description,
+-                            'CodeEnseignement' => $codeEnseignement,
+-                            'CodeMatiere' => $enseignement->CodeMatiere,
+-                            'dateConvocation' => $dateConvocation,
+-                            'document_path' => $documentPath,
+-                        ]);
+-                    }
+-                });
+-            } catch (\Throwable $exception) {
+-                if ($documentPath !== null) {
+-                    Storage::disk('public')->delete($documentPath);
++            DB::transaction(function () use (
++                $code,
++                $codeEnseignement,
++                $enseignement,
++                $motif,
++                $description,
++                $dateConvocation,
++                $students
++            ) {
++                foreach ($students as $student) {
++                    Convocation::create([
++                        'code' => $code,
++                        'CodeEleve' => $student->CodeEleve,
++                        'motif' => $motif,
++                        'description' => $description,
++                        'CodeEnseignement' => $codeEnseignement,
++                        'CodeMatiere' => $enseignement->CodeMatiere,
++                        'dateConvocation' => $dateConvocation,
++                    ]);
+                 }
+-
+-                throw $exception;
+-            }
++            });
+ 
+             $schoolCode = trim((string) (($creator->CodeEtablissement ?? '') ?: ($enseignement->CodeEtablissement ?? '')));
+             $dispatcher = new NotificationDispatchService();

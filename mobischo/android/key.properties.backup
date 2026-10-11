@@ -1,0 +1,4 @@
+storePassword=Jeudi%2909
+keyPassword=Jeudi%2909
+keyAlias=upload
+storeFile=../upload-keystore.jks

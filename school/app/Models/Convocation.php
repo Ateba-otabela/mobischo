@@ -17,6 +17,5 @@ class Convocation extends Model
         'CodeMatiere',
         'dateConvocation',
         'timeConvocation',
-        'document_path',
     ];
 }

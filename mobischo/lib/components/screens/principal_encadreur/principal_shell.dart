@@ -23,6 +23,14 @@ class PrincipalShell extends StatefulWidget {
   final User user;
 
   const PrincipalShell({Key? key, required this.user}) : super(key: key);
+
+  static bool usesPrincipalShellFor(String accountType) => const {
+        'principal',
+        'encadreur',
+        'principal_encadreur',
+        'administrateur',
+      }.contains(accountType.trim().toLowerCase());
+
   @override
   State<PrincipalShell> createState() => _PrincipalShellState();
 }
@@ -344,15 +352,17 @@ class _PrincipalDashboardPageState extends State<PrincipalDashboardPage> {
           screen: const DashboardJustificationsPage(),
         ).dispatch(context),
       ),
-      const SizedBox(height: 14),
-      _SectionTitle(uiText(context, 'callsToday')),
-      if (dashboard.todaySessions.isEmpty)
-        _Card(child: Text(uiText(context, 'noAttendanceSession')))
-      else
-        ...dashboard.todaySessions.map((session) => _DashboardSessionTile(
-              session: session,
-            )),
-      const SizedBox(height: 14),
+      if (widget.user.account_type.toLowerCase() == 'encadreur') ...[
+        const SizedBox(height: 14),
+        _SectionTitle(uiText(context, 'callsToday')),
+        if (dashboard.todaySessions.isEmpty)
+          _Card(child: Text(uiText(context, 'noAttendanceSession')))
+        else
+          ...dashboard.todaySessions.map((session) => _DashboardSessionTile(
+                session: session,
+              )),
+        const SizedBox(height: 14),
+      ],
       _SectionTitle(uiText(context, 'classOverview')),
       if (dashboard.classOverview.isEmpty)
         _Card(child: Text(uiText(context, 'noClassAvailable')))
@@ -388,7 +398,7 @@ class _PrincipalDashboardPageState extends State<PrincipalDashboardPage> {
             'studentCount=${session.studentCount}, '
             'records=${session.records.length}',
           );
-          return _DashboardActivityCard(
+          return DashboardActivityCard(
             assetPath: 'assets/images/landing3.png',
             title: _sessionSubject(session),
             subtitle:
@@ -3175,7 +3185,7 @@ class _ClassCard extends StatelessWidget {
   }
 }
 
-class _DashboardActivityCard extends StatelessWidget {
+class DashboardActivityCard extends StatelessWidget {
   final String assetPath;
   final String title;
   final String subtitle;
@@ -3183,7 +3193,7 @@ class _DashboardActivityCard extends StatelessWidget {
   final String? titleTrailing;
   final bool isAlert;
   final VoidCallback? onTap;
-  const _DashboardActivityCard(
+  const DashboardActivityCard(
       {required this.assetPath,
       required this.title,
       required this.subtitle,
@@ -3282,7 +3292,7 @@ class _ParentDashboardCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: EdgeInsets.zero,
                       child: isAlert
                           ? Icon(Icons.warning_amber_rounded,
                               color: iconColor, size: 32)
@@ -3295,6 +3305,8 @@ class _ParentDashboardCard extends StatelessWidget {
                               : Icon(icon, color: iconColor, size: iconSize),
                     ),
                     ListTile(
+                      minVerticalPadding: 0,
+                      visualDensity: const VisualDensity(vertical: -2),
                       title: titleTrailing == null
                           ? Text(title,
                               textAlign: TextAlign.center, style: titleStyle)

@@ -15,10 +15,10 @@ class Matiere{
 
   factory Matiere.fromJson(Map<String, dynamic> json) {
     return Matiere(
-      CodeMatiere: json['CodeMatiere'] as String,
-      LibelleMatiere: json['LibelleMatiere'] as String,
-      ordre: json['ordre'] as String,
-      CodeEtablissement: json['CodeEtablissement'] as String
+      CodeMatiere: json['CodeMatiere']?.toString() ?? '',
+      LibelleMatiere: json['LibelleMatiere']?.toString() ?? '',
+      ordre: json['ordre']?.toString() ?? '',
+      CodeEtablissement: json['CodeEtablissement']?.toString() ?? ''
     );
 }
 }

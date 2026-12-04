@@ -86,6 +86,7 @@ class _StudentCoursesScreenState extends State<StudentCoursesScreen> {
             return ListView.builder(
                 itemCount: snapshot.data.length,
                 itemBuilder: (BuildContext context, int index) {
+                  final course = snapshot.data[index];
                   return Padding(
                     padding: const EdgeInsets.all(5.0),
                     child: Container(
@@ -99,29 +100,36 @@ class _StudentCoursesScreenState extends State<StudentCoursesScreen> {
                         ),
                         title: FutureBuilder<String>(
                           future: CourseServices.getMainCourse(
-                              snapshot.data[index].CodeMatiere),
+                              course.CodeMatiere),
                           builder: (
                             BuildContext context,
-                            AsyncSnapshot<String> snapshot,
+                            AsyncSnapshot<String> subjectSnapshot,
                           ) {
-                            if (snapshot.data == null) {
+                            if (subjectSnapshot.data == null) {
                               return Text(uiText(context, 'loadingEllipsis'));
                             } else {
-                              return Text(snapshot.data ?? "");
+                              final subjectName =
+                                  subjectSnapshot.data?.trim() ?? '';
+                              return Text(subjectName.isEmpty
+                                  ? course.CodeMatiere
+                                  : subjectName);
                             }
                           },
                         ),
                         subtitle: FutureBuilder<String>(
                           future: CourseServices.getMainClass(
-                              snapshot.data[index].CodeClasse),
+                              course.CodeClasse),
                           builder: (
                             BuildContext context,
-                            AsyncSnapshot<String> snapshot,
+                            AsyncSnapshot<String> classSnapshot,
                           ) {
-                            if (snapshot.data == null) {
+                            if (classSnapshot.data == null) {
                               return Text(uiText(context, 'loadingEllipsis'));
                             } else {
-                              return Text(snapshot.data ?? "");
+                              final className = classSnapshot.data?.trim() ?? '';
+                              return Text(className.isEmpty
+                                  ? course.CodeClasse
+                                  : className);
                             }
                           },
                         ),

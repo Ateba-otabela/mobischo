@@ -24,6 +24,98 @@ class SchoolDependentPagesTest extends TestCase
         $this->createSchoolPageTables();
     }
 
+    public function test_get_teacher_courses_returns_only_direct_assignments_with_subject_names(): void
+    {
+        $this->createSchool('12301');
+        $this->createClass('CLS-ASSIGNED', '12301');
+        $this->createClass('CLS-OTHER', '12301');
+        $this->createUser('TEACHER-1', '12301', 'Teacher One');
+        DB::table('matieres')->insert([
+            'CodeMatiere' => 'MAT-1',
+            'LibelleMatiere' => 'Mathematics',
+            'ordre' => '1',
+            'CodeEtablissement' => '12301',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('encadreur_classes')->insert([
+            'code' => 'TEACHER-1',
+            'CodeClasse' => 'CLS-ASSIGNED',
+            'CodeEtablissement' => '12301',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('enseignements')->insert([
+            [
+                'CodeEnseignement' => 'ENS-PRIMARY',
+                'CodeMatiere' => 'MAT-1',
+                'code' => 'TEACHER-1',
+                'CodeEnseignant2' => null,
+                'CodeClasse' => 'CLS-OTHER',
+                'CodeEtablissement' => '12301',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'CodeEnseignement' => 'ENS-SECONDARY',
+                'CodeMatiere' => 'MAT-1',
+                'code' => 'OTHER-TEACHER',
+                'CodeEnseignant2' => 'TEACHER-1',
+                'CodeClasse' => 'CLS-OTHER',
+                'CodeEtablissement' => '12301',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'CodeEnseignement' => 'ENS-ASSIGNED-CLASS',
+                'CodeMatiere' => 'MAT-1',
+                'code' => 'OTHER-TEACHER',
+                'CodeEnseignant2' => null,
+                'CodeClasse' => 'CLS-ASSIGNED',
+                'CodeEtablissement' => '12301',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'CodeEnseignement' => 'ENS-MISSING-SUBJECT',
+                'CodeMatiere' => 'MAT-MISSING',
+                'code' => 'TEACHER-1',
+                'CodeEnseignant2' => null,
+                'CodeClasse' => 'CLS-OTHER',
+                'CodeEtablissement' => '12301',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->postJson('/api/school_manager', [
+            'action' => 'GET_TEACHER_COURSES',
+            'teacher_code' => 'TEACHER-1',
+        ])
+            ->assertOk()
+            ->assertJsonCount(3)
+            ->assertJsonFragment([
+                'CodeEnseignement' => 'ENS-PRIMARY',
+                'CodeMatiere' => 'MAT-1',
+                'CodeClasse' => 'CLS-OTHER',
+                'NomMatiere' => 'Mathematics',
+                'NomClasse' => 'Class CLS-OTHER',
+            ])
+            ->assertJsonFragment([
+                'CodeEnseignement' => 'ENS-SECONDARY',
+                'CodeMatiere' => 'MAT-1',
+                'NomMatiere' => 'Mathematics',
+                'NomClasse' => 'Class CLS-OTHER',
+            ])
+            ->assertJsonFragment([
+                'CodeEnseignement' => 'ENS-MISSING-SUBJECT',
+                'CodeMatiere' => 'MAT-MISSING',
+                'NomMatiere' => null,
+                'NomClasse' => 'Class CLS-OTHER',
+            ])
+            ->assertJsonMissing(['CodeEnseignement' => 'ENS-ASSIGNED-CLASS']);
+    }
+
     public function test_add_student_loads_selected_school_students_without_throwing(): void
     {
         $this->createSchool('12301');
@@ -1259,9 +1351,7 @@ class SchoolDependentPagesTest extends TestCase
             'teacher_code' => 'ENC-TRANSITION',
         ])
             ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonFragment(['CodeEnseignement' => 'ENS-ASSIGNED'])
-            ->assertJsonMissing(['CodeEnseignement' => 'ENS-UNASSIGNED']);
+            ->assertJsonCount(0);
 
         $this->post(route('save_user', ['user_id' => 'ENC-TRANSITION']), [
             'account_type' => 'encadreur',

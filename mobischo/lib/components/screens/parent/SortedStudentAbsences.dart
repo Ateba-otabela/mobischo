@@ -124,7 +124,8 @@ class _SortedStudentAbsencesState extends State<SortedStudentAbsences> {
   }
 
   String HumanDateFormat(String date) {
-    return DateFormat.yMMMd().format(DateTime.parse(date));
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.yMMMd().format(parsedDate);
   }
 
   @override
@@ -261,7 +262,8 @@ class absencesList extends StatelessWidget {
   final SortedStudentAbsences widget;
 
   String HumanDateFormat(String date) {
-    return DateFormat.yMMMd().format(DateTime.parse(date));
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.yMMMd().format(parsedDate);
   }
 
   @override

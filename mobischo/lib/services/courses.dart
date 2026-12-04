@@ -109,60 +109,54 @@ class CourseServices {
   }
 
   static Future<String> getMainCourse(String codeMatiere) async {
+    http.Response? response;
     try {
       var map = <String, dynamic>{};
       map['action'] = GET_MAIN_COURSE_ACTION;
       map['code_matiere'] = codeMatiere;
       // print("code matiere : $codeMatiere");
 
-      var response = await http
+        response = await http
           .post(Uri.parse(ROOT), body: map)
           .timeout(_notesRequestTimeout);
       // print("get main Course Response : ${response.body}");
 
       if (200 == response.statusCode) {
-        try {
-          List<Matiere> courses = parseMatiereResponse(response.body);
-          Matiere matiere = courses.first;
-          // print(matiere.LibelleMatiere.toString());
-          return matiere.LibelleMatiere.toString();
-        } catch (e) {
-          print(e);
-          return "";
-        }
+        final courses = parseMatiereResponse(response.body);
+        if (courses.isEmpty) return '';
+        return courses.first.LibelleMatiere.trim();
       } else {
         return "";
       }
-    } catch (e) {
+    } catch (error) {
+      print('GET_MAIN_COURSE failed: $error');
+      print('GET_MAIN_COURSE response body: ${response?.body ?? '<unavailable>'}');
       return "";
     }
   }
 
   static Future<String> getMainClass(String codeClasse) async {
+    http.Response? response;
     try {
       var map = <String, dynamic>{};
       map['action'] = GET_MAIN_CLASS_ACTION;
       map['code_classe'] = codeClasse;
 
-      final response = await http
+        response = await http
           .post(Uri.parse(ROOT), body: map)
           .timeout(_notesRequestTimeout);
       // print("get main Class Response : ${response.body}");
 
       if (200 == response.statusCode) {
-        try {
-          List<Classe> classes = parseClasseResponse(response.body);
-          Classe classe = classes.first;
-          // print(matiere.LibelleMatiere.toString());
-          return classe.LibelleClasse.toString();
-        } catch (e) {
-          print(e);
-          return "";
-        }
+        final classes = parseClasseResponse(response.body);
+        if (classes.isEmpty) return '';
+        return classes.first.LibelleClasse.trim();
       } else {
         return "";
       }
-    } catch (e) {
+    } catch (error) {
+      print('GET_MAIN_CLASS failed: $error');
+      print('GET_MAIN_CLASS response body: ${response?.body ?? '<unavailable>'}');
       return "";
     }
   }

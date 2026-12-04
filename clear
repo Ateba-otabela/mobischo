@@ -1,0 +1,67 @@
+warning: in the working copy of 'mobischo/android/app/build.gradle.before-16kb.bak', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'mobischo/android/app/build.gradle', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/android/app/build.gradle.before-16kb.bak b/android/app/build.gradle[m
+[1mindex e04c60f..c36cdb6 100644[m
+[1m--- a/android/app/build.gradle.before-16kb.bak[m
+[1m+++ b/android/app/build.gradle[m
+[36m@@ -1,3 +1,9 @@[m
+[32m+[m[32mplugins {[m
+[32m+[m[32m    id 'com.android.application'[m
+[32m+[m[32m    id 'org.jetbrains.kotlin.android'[m
+[32m+[m[32m    id 'dev.flutter.flutter-gradle-plugin'[m
+[32m+[m[32m}[m
+[32m+[m
+ def localProperties = new Properties()[m
+ def localPropertiesFile = rootProject.file('local.properties')[m
+ if (localPropertiesFile.exists()) {[m
+[36m@@ -20,26 +26,23 @@[m [mdef keystoreProperties = new Properties()[m
+        keystoreProperties.load(new FileInputStream(keystorePropertiesFile))[m
+    }[m
+ [m
+[31m-apply plugin: 'com.android.application'[m
+[31m-apply plugin: 'kotlin-android'[m
+[31m-apply from: "${localProperties.getProperty('flutter.sdk')}/packages/flutter_tools/gradle/flutter.gradle"[m
+ apply plugin: 'com.google.gms.google-services'[m
+ [m
+ android {[m
+     buildFeatures {[m
+         buildConfig true[m
+     }[m
+[31m-    namespace "com.example.mobischo"[m
+[31m-    compileSdkVersion 36[m
+[32m+[m[32m    namespace "com.application.mobischo"[m
+[32m+[m[32m    compileSdkVersion flutter.compileSdkVersion[m
+     ndkVersion flutter.ndkVersion[m
+ [m
+     compileOptions {[m
+[31m-        sourceCompatibility JavaVersion.VERSION_1_8[m
+[31m-        targetCompatibility JavaVersion.VERSION_1_8[m
+[32m+[m[32m        sourceCompatibility JavaVersion.VERSION_17[m
+[32m+[m[32m        targetCompatibility JavaVersion.VERSION_17[m
+     }[m
+ [m
+     kotlinOptions {[m
+[31m-        jvmTarget = '1.8'[m
+[32m+[m[32m        jvmTarget = '17'[m
+     }[m
+ [m
+     sourceSets {[m
+[36m@@ -55,10 +58,10 @@[m [mandroid {[m
+         minSdkVersion localProperties.getProperty('flutter.minSdkVersion').toInteger()[m
+         multiDexEnabled true[m
+         manifestPlaceholders = [applicationName: "androidx.multidex.MultiDexApplication"][m
+[31m-        targetSdkVersion 36[m
+[32m+[m[32m        targetSdkVersion flutter.targetSdkVersion[m
+ //        targetSdkVersion 30[m
+[31m-        versionCode 15[m
+[31m-        versionName flutterVersionName[m
+[32m+[m[32m        versionCode 16[m
+[32m+[m[32m        versionName "1.0.3"[m
+     }[m
+ [m
+     signingConfigs {[m
+[36m@@ -85,3 +88,4 @@[m [mdependencies {[m
+ }[m
+ [m
+ [m
+[41m+[m

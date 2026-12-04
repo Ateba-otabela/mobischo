@@ -61,14 +61,14 @@ class _AbsenceDetailState extends State<AbsenceDetail> {
   }
 
   String getTime(String date) {
-    String formattedTime = DateFormat.Hms().format(DateTime.parse(date));
-    return formattedTime;
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.Hms().format(parsedDate);
   }
 
   String getDate(String date) {
     final DateFormat formatter = DateFormat('yyyy-MM-dd');
-    final String formatted = formatter.format(DateTime.parse(date));
-    return formatted;
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : formatter.format(parsedDate);
   }
 
   @override
@@ -95,8 +95,11 @@ class _AbsenceDetailState extends State<AbsenceDetail> {
               if (snapshot.data == null) {
                 return Text(uiText(context, 'loadingEllipsis'));
               } else {
+                final subjectName = snapshot.data?.trim() ?? '';
                 return Text(
-                  snapshot.data ?? "",
+                  subjectName.isEmpty
+                      ? widget.absence.CodeMatiere
+                      : subjectName,
                   style: Theme.of(context).textTheme.titleLarge,
                 );
               }
@@ -141,7 +144,10 @@ class _AbsenceDetailState extends State<AbsenceDetail> {
                 if (snapshot.data == null) {
                   return Text(uiText(context, 'loadingEllipsis'));
                 } else {
-                  return Text(snapshot.data ?? "");
+                  final subjectName = snapshot.data?.trim() ?? '';
+                  return Text(subjectName.isEmpty
+                      ? widget.absence.CodeMatiere
+                      : subjectName);
                 }
               },
             ),
@@ -156,7 +162,10 @@ class _AbsenceDetailState extends State<AbsenceDetail> {
                 if (snapshot.data == null) {
                   return Text(uiText(context, 'loadingEllipsis'));
                 } else {
-                  return Text(snapshot.data ?? "");
+                  final className = snapshot.data?.trim() ?? '';
+                  return Text(className.isEmpty
+                      ? widget.absence.CodeClasse
+                      : className);
                 }
               },
             ),

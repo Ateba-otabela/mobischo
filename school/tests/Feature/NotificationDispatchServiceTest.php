@@ -118,7 +118,7 @@ class NotificationDispatchServiceTest extends TestCase
         });
     }
 
-    public function test_present_status_sends_no_attendance_notification(): void
+    public function test_present_status_sends_attendance_notification_with_empty_body(): void
     {
         User::create(['code' => 'P-1', 'account_type' => 'parent', 'nom' => 'Parent', 'prenom' => 'One', 'CodeEtablissement' => '16801']);
         User::create(['code' => 'PR-1', 'account_type' => 'principal', 'nom' => 'Principal', 'prenom' => 'One', 'CodeEtablissement' => '16801']);
@@ -130,12 +130,19 @@ class NotificationDispatchServiceTest extends TestCase
         Eleve::create(['CodeEleve' => 'E-1', 'CodeClasse' => 'C-1', 'code' => 'P-1', 'Nom' => 'Alice', 'Prenom' => 'Durand']);
 
         $fcm = Mockery::mock(FcmNotificationService::class);
-        $fcm->shouldReceive('sendToUser')->never();
+        $fcm->shouldReceive('sendToUser')
+            ->once()
+            ->with('P-1', 'Absence de votre enfant', '', Mockery::on(function ($data) {
+                return ($data['type'] ?? null) === 'attendance'
+                    && ($data['status'] ?? null) === 'P'
+                    && ($data['recipient_role'] ?? null) === 'parent';
+            }))
+            ->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);
 
         $service = new NotificationDispatchService($fcm);
         $result = $service->dispatchAttendanceNotification('E-1', '2026-09-29', 'P', 'T-1', ['school_code' => '16801', 'class_code' => 'C-1']);
 
-        $this->assertSame(0, $result['sent']);
+        $this->assertSame(1, $result['sent']);
     }
 
     public function test_fcm_runtime_failure_does_not_abort_attendance_notification_dispatch(): void
@@ -188,7 +195,7 @@ class NotificationDispatchServiceTest extends TestCase
         $fcm = Mockery::mock(FcmNotificationService::class);
         $fcm->shouldReceive('sendToUser')
             ->once()
-            ->with('P-1', 'Absence scolaire', 'Alice Durand n’était pas présent au cours d’Anglais le 29 septembre 2026 à 10:15.', Mockery::on(function ($data) {
+            ->with('P-1', 'Absence scolaire', '', Mockery::on(function ($data) {
                 return ($data['type'] ?? null) === 'attendance'
                     && ($data['student_code'] ?? null) === 'E-1'
                     && !isset($data['class_code'])
@@ -198,7 +205,7 @@ class NotificationDispatchServiceTest extends TestCase
             ->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);
         $fcm->shouldReceive('sendToUser')
             ->once()
-            ->with('ENC-1', 'Absence scolaire', 'Alice Durand n’était pas présent au cours d’Anglais le 29 septembre 2026 à 10:15. Classe : 6e A.', Mockery::on(function ($data) {
+            ->with('ENC-1', 'Absence scolaire', '', Mockery::on(function ($data) {
                 return ($data['type'] ?? null) === 'attendance'
                     && ($data['student_code'] ?? null) === 'E-1'
                     && ($data['school_code'] ?? null) === '16801'
@@ -225,8 +232,8 @@ class NotificationDispatchServiceTest extends TestCase
             DB::table('notifications')->where('notifiable_id', 'ENC-1')->value('data'),
             true
         );
-        $this->assertStringNotContainsString('Classe', $parentNotification['body']);
-        $this->assertStringContainsString('Classe : 6e A.', $encadreurNotification['body']);
+        $this->assertSame('', $parentNotification['body']);
+        $this->assertSame('', $encadreurNotification['body']);
     }
 
     public function test_late_notifies_parent_without_class_and_assigned_encadreur_with_class(): void
@@ -243,12 +250,12 @@ class NotificationDispatchServiceTest extends TestCase
         $this->createAbsentAttendanceRecord();
 
         $fcm = Mockery::mock(FcmNotificationService::class);
-        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Retard scolaire', 'Alice Durand a été en retard au cours d’Anglais le 29 septembre 2026 à 10:15.', Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Retard scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance'
                 && ($data['status'] ?? null) === 'R'
                 && ($data['recipient_role'] ?? null) === 'parent';
         }))->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);
-        $fcm->shouldReceive('sendToUser')->once()->with('ENC-1', 'Retard scolaire', 'Alice Durand a été en retard au cours d’Anglais le 29 septembre 2026 à 10:15. Classe : 6e A.', Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('ENC-1', 'Retard scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance'
                 && ($data['status'] ?? null) === 'R'
                 && ($data['class_name'] ?? null) === '6e A'
@@ -280,7 +287,7 @@ class NotificationDispatchServiceTest extends TestCase
         $this->createAbsentAttendanceRecord();
 
         $fcm = Mockery::mock(FcmNotificationService::class);
-        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Absence scolaire', 'Alice Durand n’était pas présent au cours d’Anglais le 29 septembre 2026 à 10:15.', Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Absence scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance' && ($data['recipient_role'] ?? null) === 'parent';
         }))->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);
         $fcm->shouldReceive('sendToUser')->with('PR-2', Mockery::any(), Mockery::any(), Mockery::any())->never();
@@ -308,10 +315,10 @@ class NotificationDispatchServiceTest extends TestCase
         $this->createAbsentAttendanceRecord();
 
         $fcm = Mockery::mock(FcmNotificationService::class);
-        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Absence scolaire', 'Alice Durand n’était pas présent au cours d’Anglais le 29 septembre 2026 à 10:15.', Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Absence scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance' && ($data['recipient_role'] ?? null) === 'parent';
         }))->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);
-        $fcm->shouldReceive('sendToUser')->once()->with('ENC-1', 'Absence scolaire', Mockery::on(fn ($body) => str_ends_with($body, 'Classe : 6e A.')), Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('ENC-1', 'Absence scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance' && ($data['recipient_role'] ?? null) === 'encadreur';
         }))->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);
         $fcm->shouldReceive('sendToUser')->with('PR-1', Mockery::any(), Mockery::any(), Mockery::any())->never();
@@ -338,10 +345,10 @@ class NotificationDispatchServiceTest extends TestCase
         $this->createAbsentAttendanceRecord();
 
         $fcm = Mockery::mock(FcmNotificationService::class);
-        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Absence scolaire', 'Alice Durand n’était pas présent au cours d’Anglais le 29 septembre 2026 à 10:15.', Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('P-1', 'Absence scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance' && ($data['recipient_role'] ?? null) === 'parent';
         }))->andReturn(['attempted' => 0, 'succeeded' => 0, 'failed' => 0, 'invalidated' => 0]);
-        $fcm->shouldReceive('sendToUser')->once()->with('ENC-1', 'Absence scolaire', Mockery::on(fn ($body) => str_ends_with($body, 'Classe : 6e A.')), Mockery::on(function ($data) {
+        $fcm->shouldReceive('sendToUser')->once()->with('ENC-1', 'Absence scolaire', '', Mockery::on(function ($data) {
             return ($data['type'] ?? null) === 'attendance'
                 && ($data['recipient_role'] ?? null) === 'encadreur';
         }))->andReturn(['attempted' => 1, 'succeeded' => 1, 'failed' => 0, 'invalidated' => 0]);

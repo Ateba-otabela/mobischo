@@ -133,7 +133,10 @@ class _HistoriqueInscriptionDetailsState
                 if (snapshot.data == null) {
                   return Text(uiText(context, 'loadingEllipsis'));
                 } else {
-                  return Text(snapshot.data ?? "");
+                  final className = snapshot.data?.trim() ?? '';
+                  return Text(className.isEmpty
+                      ? widget.student.CodeClasse
+                      : className);
                 }
               },
             ),

@@ -42,12 +42,12 @@ class Enseignement extends Model
     
     public function matiere()
     {
-        return $this->belongsTo(Matiere::class, 'CodeMatiere');
+        return $this->belongsTo(Matiere::class, 'CodeMatiere', 'CodeMatiere');
     }
     
     public function classe()
     {
-        return $this->belongsTo(Classe::class, 'CodeClasse');
+        return $this->belongsTo(Classe::class, 'CodeClasse', 'CodeClasse');
     }
 
     public function enseignant()

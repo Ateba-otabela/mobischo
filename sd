@@ -1,0 +1,44 @@
+[1mdiff --git a/mobischo/pubspec.yaml b/mobischo/pubspec.yaml[m
+[1mindex 2a2bc63..f1cfa97 100644[m
+[1m--- a/mobischo/pubspec.yaml[m
+[1m+++ b/mobischo/pubspec.yaml[m
+[36m@@ -15,8 +15,7 @@[m [mpublish_to: 'none' # Remove this line if you wish to publish to pub.dev[m
+ # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.[m
+ # Read more about iOS versioning at[m
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html[m
+[31m-version: 1.0.1+12[m
+[31m-[m
+[32m+[m[32mversion: 1.0.3+16[m
+ environment:[m
+   sdk: ">=2.17.1 <4.0.0"[m
+ [m
+[36m@@ -51,13 +50,12 @@[m [mdependencies:[m
+   # The following adds the Cupertino Icons font to your application.[m
+   # Use with the CupertinoIcons class for iOS style icons.[m
+   cupertino_icons: ^1.0.2[m
+[31m-  file_picker: ^8.3.7[m
+[32m+[m[32m  file_picker: ^5.2.11[m
+   excel: ^3.0.0[m
+ [m
+ dependency_overrides:[m
+   firebase_core_platform_interface: 4.6.0[m
+[31m-  page_transition: ^2.2.2[m
+[31m-  win32: ^5.5.1[m
+[32m+[m[32m  page_transition: 2.1.0[m
+   flutter_plugin_android_lifecycle: 2.0.20[m
+ [m
+ dev_dependencies:[m
+[36m@@ -140,3 +138,13 @@[m [mflutter_icons:[m
+ [m
+ [m
+ [m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m
+[41m+[m

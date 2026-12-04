@@ -121,7 +121,8 @@ class _SortedAllStudentAbsencesState extends State<SortedAllStudentAbsences> {
   }
 
   String HumanDateFormat(String date) {
-    return DateFormat.yMMMd().format(DateTime.parse(date));
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.yMMMd().format(parsedDate);
   }
 
   @override
@@ -230,7 +231,8 @@ class absencesList extends StatelessWidget {
   final SortedAllStudentAbsences widget;
 
   String HumanDateFormat(String date) {
-    return DateFormat.yMMMd().format(DateTime.parse(date));
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.yMMMd().format(parsedDate);
   }
 
   @override
@@ -250,6 +252,7 @@ class absencesList extends StatelessWidget {
                 shrinkWrap: true,
                 itemCount: snapshot.data.length,
                 itemBuilder: (BuildContext context, int index) {
+                  final absence = snapshot.data[index];
                   return Padding(
                     padding: const EdgeInsets.all(3),
                     child: Container(
@@ -263,23 +266,27 @@ class absencesList extends StatelessWidget {
                         ),
                         title: FutureBuilder<String>(
                             future: CourseServices.getMainCourse(
-                                snapshot.data[index].CodeMatiere),
+                                absence.CodeMatiere),
                             builder: (
                               BuildContext context,
-                              AsyncSnapshot<String> snapshot,
+                              AsyncSnapshot<String> subjectSnapshot,
                             ) {
-                              if (snapshot.data == null) {
+                              if (subjectSnapshot.data == null) {
                                 return Text(uiText(context, 'loadingEllipsis'));
                               } else {
+                                final subjectName =
+                                    subjectSnapshot.data?.trim() ?? '';
                                 return Text(
-                                  snapshot.data ?? "",
+                                  subjectName.isEmpty
+                                      ? absence.CodeMatiere
+                                      : subjectName,
                                   style: const TextStyle(
                                       color: Colors.black, fontSize: 13),
                                 );
                               }
                             }),
                         subtitle: Text(
-                          "Date : ${HumanDateFormat(snapshot.data[index].DateEnreg)}",
+                          "Date : ${HumanDateFormat(absence.DateEnreg)}",
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         // subtitle: Text("Note: ${snapshot.data[index].valeur}"),

@@ -1523,7 +1523,7 @@ abstract class AppLocalizations {
   /// No description provided for @changePassword.
   ///
   /// In en, this message translates to:
-  /// **'Change password'**
+  /// **'Change Password'**
   String get changePassword;
 
   /// No description provided for @signOut.

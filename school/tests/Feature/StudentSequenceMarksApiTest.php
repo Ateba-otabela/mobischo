@@ -30,11 +30,15 @@ class StudentSequenceMarksApiTest extends TestCase
         ]);
     }
 
-    private function createStudent(string $code, string $class, ?string $parent): Eleve
-    {
+    private function createStudent(
+        string $code,
+        string $class,
+        ?string $parent,
+        string $year = 'YEAR-1'
+    ): Eleve {
         return Eleve::create([
             'CodeEleve' => $code,
-            'CodeAnnee' => 'YEAR-1',
+            'CodeAnnee' => $year,
             'CodeClasse' => $class,
             'dateinscription' => '2024-09-01',
             'Nom' => $code,
@@ -83,12 +87,12 @@ class StudentSequenceMarksApiTest extends TestCase
         }
     }
 
-    private function requestMarks(string $studentCode = 'STUDENT-1')
+    private function requestMarks(string $studentCode = 'STUDENT-1', string $sequenceCode = 'SEQ-1')
     {
         return $this->postJson('/api/notes/student-sequence', [
             'action' => 'GET_STUDENT_SEQUENCE_MARKS',
             'codeEleve' => $studentCode,
-            'codeEvaluation' => 'SEQ-1',
+            'codeEvaluation' => $sequenceCode,
         ]);
     }
 
@@ -236,6 +240,107 @@ class StudentSequenceMarksApiTest extends TestCase
         ]);
         $this->assertArrayNotHasKey('CodeAnnee', $response->json()[0]);
         $this->requestSequenceAvailability('STUDENT-2')->assertForbidden();
+    }
+
+    public function test_sequence_one_availability_counts_a_zero_mark_for_the_authorized_child_and_year(): void
+    {
+        $class = $this->createClass('CLASS-1', 'SCHOOL-1');
+        $parent = User::create([
+            'code' => 'PARENT-1',
+            'nom' => 'Parent',
+            'prenom' => 'One',
+            'sex' => 'F',
+            'login' => 'parent-one',
+            'contacts' => '111',
+            'password' => bcrypt('secret'),
+            'account_type' => 'parent',
+        ]);
+        $this->createStudent('S20240027', $class->CodeClasse, $parent->code, '17');
+        SequenceEvaluation::create([
+            'CodeEvaluation' => '1',
+            'LibelleEvaluation' => 'Sequence 1',
+        ]);
+        SequenceEvaluation::create([
+            'CodeEvaluation' => '2',
+            'LibelleEvaluation' => 'Sequence 2',
+        ]);
+        Note::create([
+            'CodeEnseignement' => 'TEACH-MATH',
+            'CodeEleve' => 'S20240027',
+            'CodeEvaluation' => '1',
+            'CodeAppreciation' => null,
+            'valeur' => '0',
+            'coef' => '2',
+            'Total' => '0',
+            'Dateeng' => '2026-11-23',
+            'CodeAnnee' => '17',
+        ]);
+        Note::create([
+            'CodeEnseignement' => 'TEACH-MATH',
+            'CodeEleve' => 'S20240027',
+            'CodeEvaluation' => '1',
+            'CodeAppreciation' => null,
+            'valeur' => '18',
+            'coef' => '2',
+            'Total' => '18',
+            'Dateeng' => '2025-11-23',
+            'CodeAnnee' => '16',
+        ]);
+        Note::create([
+            'CodeEnseignement' => 'TEACH-MATH',
+            'CodeEleve' => 'S20240027',
+            'CodeEvaluation' => '2',
+            'CodeAppreciation' => null,
+            'valeur' => '18',
+            'coef' => '2',
+            'Total' => '18',
+            'Dateeng' => '2025-11-23',
+            'CodeAnnee' => '16',
+        ]);
+        Sanctum::actingAs($parent, ['mobischo:mobile']);
+
+        $this->requestSequenceAvailability('S20240027')
+            ->assertOk()
+            ->assertJson([
+                ['CodeEvaluation' => '1', 'hasMarks' => true],
+                ['CodeEvaluation' => '2', 'hasMarks' => false],
+            ]);
+
+        $this->requestMarks('S20240027', '1')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonFragment(['valeur' => '0']);
+    }
+
+    public function test_sequence_availability_is_ordered_by_numeric_sequence_code(): void
+    {
+        $class = $this->createClass('CLASS-1', 'SCHOOL-1');
+        $parent = User::create([
+            'code' => 'PARENT-1',
+            'nom' => 'Parent',
+            'prenom' => 'One',
+            'sex' => 'F',
+            'login' => 'parent-one',
+            'contacts' => '111',
+            'password' => bcrypt('secret'),
+            'account_type' => 'parent',
+        ]);
+        $this->createStudent('STUDENT-1', $class->CodeClasse, $parent->code);
+        foreach (['2', '10', '1'] as $code) {
+            SequenceEvaluation::create([
+                'CodeEvaluation' => $code,
+                'LibelleEvaluation' => "Sequence {$code}",
+            ]);
+        }
+        Sanctum::actingAs($parent, ['mobischo:mobile']);
+
+        $response = $this->requestSequenceAvailability();
+
+        $response->assertOk();
+        $this->assertSame(
+            ['1', '2', '10'],
+            array_column($response->json(), 'CodeEvaluation')
+        );
     }
 
     public function test_sequence_availability_keeps_parent_and_principal_authorization(): void

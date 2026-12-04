@@ -58,8 +58,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     _defaultPasswordDialogVisible = true;
     final l10n = AppLocalizations.of(context);
-    final shouldUsePrincipalShell =
-        PrincipalShell.usesPrincipalShellFor(user.account_type);
 
     try {
       final result = await showDialog<bool>(
@@ -67,71 +65,63 @@ class _LoginScreenState extends State<LoginScreen> {
         barrierDismissible: false,
         builder: (dialogContext) {
           final dialogTheme = Theme.of(dialogContext);
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            title: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: dialogTheme.colorScheme.errorContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.shield_outlined,
-                    color: dialogTheme.colorScheme.onErrorContainer,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.defaultPasswordSecurityTitle,
-                    style: dialogTheme.textTheme.titleLarge?.copyWith(
-                      color: dialogTheme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            content: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+          return WillPopScope(
+            onWillPop: () async => false,
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              title: Row(
                 children: [
-                  Text(
-                    l10n.defaultPasswordSecurityMessage,
-                    style: dialogTheme.textTheme.bodyMedium?.copyWith(
-                      color: dialogTheme.colorScheme.onSurface,
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: dialogTheme.colorScheme.errorContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.shield_outlined,
+                      color: dialogTheme.colorScheme.onErrorContainer,
+                      size: 24,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.defaultPasswordSecurityPrompt,
-                    style: dialogTheme.textTheme.bodyMedium?.copyWith(
-                      color: dialogTheme.colorScheme.onSurfaceVariant,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.defaultPasswordSecurityTitle,
+                      style: dialogTheme.textTheme.titleLarge?.copyWith(
+                        color: dialogTheme.colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ],
               ),
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.defaultPasswordSecurityMessage,
+                      style: dialogTheme.textTheme.bodyMedium?.copyWith(
+                        color: dialogTheme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(l10n.changePassword),
+                ),
+              ],
+              actionsAlignment: MainAxisAlignment.end,
             ),
-            actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            actions: [
-              OutlinedButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.continueToDashboard),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.changePasswordNow),
-              ),
-            ],
-            actionsAlignment: MainAxisAlignment.spaceBetween,
           );
         },
       );
@@ -146,17 +136,6 @@ class _LoginScreenState extends State<LoginScreen> {
               postChangeDestination: destination,
             ),
           ),
-        );
-        return;
-      }
-
-      if (result == false) {
-        final activeDestination =
-            shouldUsePrincipalShell ? PrincipalShell(user: user) : destination;
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => activeDestination),
         );
       }
     } finally {

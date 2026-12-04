@@ -10,7 +10,7 @@
                     
                 </div>
                 <ul class="nav navbar-nav float-right">
-                    <li class="dropdown dropdown-language nav-item"><a class="dropdown-toggle nav-link" href="#"><i class="flag-icon flag-icon-fr"></i><span class="selected-language">Francais</span></a>
+                    <li class="dropdown dropdown-language nav-item"><a class="dropdown-toggle nav-link" href="#"><i class="flag-icon flag-icon-fr"></i><span class="selected-language">Français</span></a>
                         {{-- <div class="dropdown-menu">
                             <a class="dropdown-item" href="#" ><i class="flag-icon flag-icon-us mr-50"></i> English</a> --}}
                             {{-- <a class="dropdown-item" href="#" data-language="fr"><i class="flag-icon flag-icon-fr mr-50"></i> French</a>
@@ -22,7 +22,7 @@
                     <li class="nav-item nav-search"><a class="nav-link nav-link-search"><i class="ficon bx bx-search"></i></a>
                         <div class="search-input">
                             <div class="search-input-icon"><i class="bx bx-search primary"></i></div>
-                            <input class="input" type="text" placeholder="Explore MOBISCHO..." tabindex="-1" data-search="template-search">
+                            <input class="input" type="text" placeholder="Rechercher dans Mobischo..." tabindex="-1" data-search="template-search">
                             <div class="search-input-close"><i class="bx bx-x"></i></div>
                             <ul class="search-list"></ul>
                         </div>
@@ -30,7 +30,7 @@
                     <li class="dropdown dropdown-notification nav-item"><a class="nav-link nav-link-label" href="#" data-toggle="dropdown"><i class="ficon bx bx-bell bx-tada bx-flip-horizontal"></i><span class="badge badge-pill badge-danger badge-up">0</span></a>
                         <ul class="dropdown-menu dropdown-menu-media dropdown-menu-right">
                             <li class="dropdown-menu-header">
-                                <div class="dropdown-header px-1 py-75 d-flex justify-content-between"><span class="notification-title">0 new Notification</span><span class="text-bold-400 cursor-pointer">Mark all as read</span></div>
+                                <div class="dropdown-header px-1 py-75 d-flex justify-content-between"><span class="notification-title">0 nouvelle notification</span><span class="text-bold-400 cursor-pointer">Tout marquer comme lu</span></div>
                             </li>
 
                             <li class="scrollable-container media-list">

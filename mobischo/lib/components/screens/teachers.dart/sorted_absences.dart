@@ -143,7 +143,8 @@ class _SortedAbsenceListScreenState extends State<SortedAbsenceListScreen> {
   }
 
   String HumanDateFormat(String date) {
-    return DateFormat.yMMMd().format(DateTime.parse(date));
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.yMMMd().format(parsedDate);
   }
 
   @override
@@ -169,8 +170,10 @@ class _SortedAbsenceListScreenState extends State<SortedAbsenceListScreen> {
             if (snapshot.data == null) {
               return Text(uiText(context, 'loadingEllipsis'));
             } else {
+              final subjectName = snapshot.data?.trim() ?? '';
               return Text(
-                snapshot.data!.toUpperCase(),
+                (subjectName.isEmpty ? widget.course.CodeMatiere : subjectName)
+                    .toUpperCase(),
                 style: Theme.of(context).textTheme.headlineMedium,
               );
             }
@@ -267,7 +270,8 @@ class absencesList extends StatelessWidget {
   final SortedAbsenceListScreen widget;
 
   String HumanDateFormat(String date) {
-    return DateFormat.yMMMd().format(DateTime.parse(date));
+    final parsedDate = DateTime.tryParse(date);
+    return parsedDate == null ? date : DateFormat.yMMMd().format(parsedDate);
   }
 
   @override

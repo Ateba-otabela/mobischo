@@ -135,8 +135,10 @@ class _SortedMarkListScreenState extends State<SortedMarkListScreen> {
             if (snapshot.data == null) {
               return Text(uiText(context, 'loadingEllipsis'));
             } else {
+              final subjectName = snapshot.data?.trim() ?? '';
               return Text(
-                snapshot.data!.toUpperCase(),
+                (subjectName.isEmpty ? widget.course.CodeMatiere : subjectName)
+                    .toUpperCase(),
                 style: Theme.of(context).textTheme.titleLarge,
               );
             }

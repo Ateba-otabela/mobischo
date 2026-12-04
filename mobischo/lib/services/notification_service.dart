@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:mobischo/firebase_options.dart';
 
 // ---------------------------------------------------------------------------
 // Android notification channel used for foreground FCM display.
@@ -19,7 +20,9 @@ const String _kChannelDesc = 'General MOBISCHO push notifications.';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: firebaseOptionsForCurrentPlatform(),
+    );
   } on FirebaseException catch (error) {
     _logPluginFailure('Background Firebase initialization', error);
     return;

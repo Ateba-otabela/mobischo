@@ -112,8 +112,8 @@ void main() {
       find.text('Security Alert: Default Password Detected'),
       findsOneWidget,
     );
-    expect(find.text('Change Password Now'), findsOneWidget);
-    expect(find.text('Continue to Dashboard'), findsOneWidget);
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.text('Continue to Dashboard'), findsNothing);
     expect(find.text('Teacher dashboard'), findsNothing);
   });
 
@@ -170,11 +170,11 @@ void main() {
         greaterThanOrEqualTo(3),
       );
 
-      expect(find.text('Change Password Now'), findsOneWidget);
-      expect(find.text('Continue to Dashboard'), findsOneWidget);
-      await tester.tap(find.text('Continue to Dashboard'));
-      await tester.pumpAndSettle();
-      expect(find.text('Teacher dashboard'), findsOneWidget);
+      expect(find.text('Change Password'), findsOneWidget);
+      expect(find.text('Continue to Dashboard'), findsNothing);
+      await tester.tap(find.text('Change Password'));
+      await pumpTransition(tester);
+      expect(find.byType(ChangePassword), findsOneWidget);
     }
   });
 
@@ -204,14 +204,14 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Change Password Now'));
+    await tester.tap(find.text('Change Password'));
     await pumpTransition(tester);
 
     expect(find.byType(ChangePassword), findsOneWidget);
   });
 
   testWidgets(
-      'continues to the role dashboard after the user chooses to proceed',
+      'mandatory password-change popup persists and prevents navigation to the dashboard',
       (tester) async {
     final client = MockClient((_) async => http.Response(
           jsonEncode([
@@ -236,10 +236,31 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Continue to Dashboard'));
-    await pumpTransition(tester);
 
-    expect(find.text('Teacher dashboard'), findsOneWidget);
+    expect(
+      find.text('Security Alert: Default Password Detected'),
+      findsOneWidget,
+    );
+    expect(find.text('Teacher dashboard'), findsNothing);
+    expect(find.text('Continue to Dashboard'), findsNothing);
+
+    // Dialog persists across time without auto-dismissing
+    await tester.pump(const Duration(seconds: 5));
+    expect(
+      find.text('Security Alert: Default Password Detected'),
+      findsOneWidget,
+    );
+    expect(find.text('Teacher dashboard'), findsNothing);
+
+    // Tapping the barrier does not dismiss the dialog
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.text('Security Alert: Default Password Detected'),
+      findsOneWidget,
+    );
+    expect(find.text('Teacher dashboard'), findsNothing);
   });
 
   testWidgets(
@@ -273,8 +294,8 @@ void main() {
       find.text('Alerte de sécurité : mot de passe par défaut détecté'),
       findsOneWidget,
     );
-    expect(find.text('Modifier le mot de passe maintenant'), findsOneWidget);
-    expect(find.text('Continuer vers le tableau de bord'), findsOneWidget);
+    expect(find.text('Changer le mot de passe'), findsOneWidget);
+    expect(find.text('Continuer vers le tableau de bord'), findsNothing);
   });
 
   testWidgets('saves a valid user session and opens the teacher dashboard',

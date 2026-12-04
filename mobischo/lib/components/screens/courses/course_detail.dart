@@ -100,8 +100,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               if (snapshot.data == null) {
                 return Text(uiText(context, 'loadingEllipsis'));
               } else {
+                final subjectName = snapshot.data?.trim() ?? '';
                 return Text(
-                  snapshot.data ?? "",
+                  subjectName.isEmpty ? widget.course.CodeMatiere : subjectName,
                   style: Theme.of(context).textTheme.titleLarge,
                 );
               }
@@ -122,7 +123,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 if (snapshot.data == null) {
                   return Text(uiText(context, 'loadingEllipsis'));
                 } else {
-                  return Text(snapshot.data ?? "");
+                  final subjectName = snapshot.data?.trim() ?? '';
+                  return Text(subjectName.isEmpty
+                      ? widget.course.CodeMatiere
+                      : subjectName);
                 }
               },
             ),
@@ -136,7 +140,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 if (snapshot.data == null) {
                   return Text(uiText(context, 'loadingEllipsis'));
                 } else {
-                  return Text(snapshot.data ?? "");
+                  final className = snapshot.data?.trim() ?? '';
+                  return Text(className.isEmpty
+                      ? widget.course.CodeClasse
+                      : className);
                 }
               },
             ),

@@ -7,6 +7,7 @@ class Student {
   String CodeEleve;
   String CodeAnnee;
   String CodeClasse;
+  String CodeEtablissement;
   String code;
   String CodeConduite;
   String Nom;
@@ -45,6 +46,7 @@ class Student {
       {required this.CodeEleve,
       required this.CodeAnnee,
       required this.CodeClasse,
+      this.CodeEtablissement = '',
       required this.code,
       required this.CodeConduite,
       required this.Nom,
@@ -84,6 +86,9 @@ class Student {
       CodeEleve: _studentField(json, 'CodeEleve'),
       CodeAnnee: _studentField(json, 'CodeAnnee'),
       CodeClasse: _studentField(json, 'CodeClasse'),
+        CodeEtablissement:
+          (json['CodeEtablissement'] ?? json['CodeEtablisement'] ?? '')
+            .toString(),
       code: _studentField(json, 'code'),
       CodeConduite: _studentField(json, 'CodeConduite'),
       Nom: _studentField(json, 'Nom'),

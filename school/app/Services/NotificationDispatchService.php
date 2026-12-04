@@ -22,7 +22,7 @@ class NotificationDispatchService
     public function dispatchAttendanceNotification(string $studentCode, string $attendanceDate, string $status, string $actorCode, array $context = []): array
     {
         $normalizedStatus = strtoupper(trim($status));
-        if (!in_array($normalizedStatus, ['A', 'R'], true)) {
+        if (!in_array($normalizedStatus, ['P', 'A', 'R'], true)) {
             return ['sent' => 0, 'attempted' => 0, 'failed' => 0, 'invalidated' => 0];
         }
 
@@ -50,7 +50,7 @@ class NotificationDispatchService
         $parentCode = trim((string) ($student->code ?? ''));
 
         $attendanceTitle = null;
-        $attendanceBody = null;
+        $attendanceBody = '';
         if (in_array($normalizedStatus, ['A', 'R'], true)) {
             $teachingCode = trim((string) ($context['teaching_code'] ?? ''));
             if ($teachingCode !== '') {
@@ -75,22 +75,8 @@ class NotificationDispatchService
 
                     if ($normalizedStatus === 'A') {
                         $attendanceTitle = 'Absence scolaire';
-                        $attendanceBody = sprintf(
-                            '%s n’était pas présent au cours %s le %s à %s.',
-                            $studentName !== '' ? $studentName : 'L’élève',
-                            $subjectPhrase,
-                            $dateLabel,
-                            $timeLabel
-                        );
                     } else {
                         $attendanceTitle = 'Retard scolaire';
-                        $attendanceBody = sprintf(
-                            '%s a été en retard au cours %s le %s à %s.',
-                            $studentName !== '' ? $studentName : 'L’élève',
-                            $subjectPhrase,
-                            $dateLabel,
-                            $timeLabel
-                        );
                     }
                 }
             }
@@ -145,10 +131,6 @@ class NotificationDispatchService
                 $this->statusLabel($normalizedStatus),
                 $attendanceDate
             );
-            if ($className !== '') {
-                $staffBody .= ' Classe : '.$className.'.';
-            }
-
             foreach ($encadreurs as $encadreur) {
                 $staffResult = $this->notifyUser((string) $encadreur->code, $staffTitle, $staffBody, [
                     'type' => 'attendance',

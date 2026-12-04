@@ -1,5 +1,6 @@
 package com.example.mobischo;
 
+import com.application.mobischo.R;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdView;
 import com.google.android.gms.ads.nativead.MediaView;
@@ -65,4 +66,5 @@ class ListTileNativeAdFactory implements GoogleMobileAdsPlugin.NativeAdFactory {
         return nativeAdView;
     }
 }
+
 

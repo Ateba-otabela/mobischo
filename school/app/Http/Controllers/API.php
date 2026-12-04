@@ -991,10 +991,13 @@ class API extends Controller
             }
 
             $availableSequenceCodes = DB::table('notes')
-                ->where('CodeEleve', $codeEleve)
+                ->where('CodeEleve', $student->CodeEleve)
+                ->where('CodeAnnee', $student->CodeAnnee)
                 ->whereNotNull('valeur')
-                ->where('valeur', '<>', '')
-                ->distinct()
+                ->get(['CodeEvaluation', 'valeur'])
+                ->filter(function ($mark) {
+                    return trim((string) $mark->valeur) !== '';
+                })
                 ->pluck('CodeEvaluation')
                 ->map(function ($code) {
                     return (string) $code;
@@ -1003,6 +1006,7 @@ class API extends Controller
 
             return SequenceEvaluation::query()
                 ->get()
+                ->sortBy('CodeEvaluation', SORT_NUMERIC)
                 ->map(function (SequenceEvaluation $sequence) use ($availableSequenceCodes) {
                     $sequence->setAttribute(
                         'hasMarks',
@@ -1033,7 +1037,8 @@ class API extends Controller
             return DB::table('notes as n')
                 ->leftJoin('enseignements as e', 'e.CodeEnseignement', '=', 'n.CodeEnseignement')
                 ->leftJoin('matieres as m', 'm.CodeMatiere', '=', 'e.CodeMatiere')
-                ->where('n.CodeEleve', $codeEleve)
+                ->where('n.CodeEleve', $student->CodeEleve)
+                ->where('n.CodeAnnee', $student->CodeAnnee)
                 ->where('n.CodeEvaluation', $codeEvaluation)
                 ->orderBy('m.LibelleMatiere')
                 ->orderBy('n.CodeEnseignement')
@@ -1073,30 +1078,24 @@ class API extends Controller
 
         if($action == 'GET_TEACHER_COURSES'){
             $teacher_code = trim((string) $request->input('teacher_code', ''));
-            $teacher = User::where('code', '=', $teacher_code)
-                ->where('account_type', '=', 'enseignant')
-                ->first();
-            $courses = Enseignement::where(function ($query) use ($teacher_code, $teacher) {
-                $query->where('code', '=', $teacher_code)
-                    ->orWhere('CodeEnseignant2', '=', $teacher_code);
-
-                if ($teacher && $teacher->CodeEtablissement) {
-                    $schoolCode = (string) $teacher->CodeEtablissement;
-                    $query->orWhere(function ($assignedClassCourses) use ($teacher_code, $schoolCode) {
-                        $assignedClassCourses
-                            ->where('CodeEtablissement', '=', $schoolCode)
-                            ->whereIn('CodeClasse', function ($assignedClasses) use ($teacher_code, $schoolCode) {
-                                $assignedClasses
-                                    ->select('ec.CodeClasse')
-                                    ->from('encadreur_classes as ec')
-                                    ->join('classes as c', 'c.CodeClasse', '=', 'ec.CodeClasse')
-                                    ->where('ec.code', '=', $teacher_code)
-                                    ->where('ec.CodeEtablissement', '=', $schoolCode)
-                                    ->where('c.CodeEtablissement', '=', $schoolCode);
-                            });
-                    });
-                }
-            })->get();
+            $courses = Enseignement::with(['matiere', 'classe'])
+                ->where(function ($query) use ($teacher_code) {
+                    $query->where('code', '=', $teacher_code)
+                        ->orWhere('CodeEnseignant2', '=', $teacher_code);
+                })
+                ->get()
+                ->each(function (Enseignement $course) {
+                    $course->setAttribute(
+                        'NomMatiere',
+                        $course->matiere ? $course->matiere->LibelleMatiere : null
+                    );
+                    $course->setAttribute(
+                        'NomClasse',
+                        $course->classe ? $course->classe->LibelleClasse : null
+                    );
+                    $course->unsetRelation('matiere');
+                    $course->unsetRelation('classe');
+                });
             return $courses;
         }
         

@@ -102,8 +102,10 @@ class _AbsenceListScreenState extends State<AbsenceListScreen> {
   }
 
   String HumanDateFormat(String date, BuildContext context) {
+    final parsedDate = DateTime.tryParse(date);
+    if (parsedDate == null) return date;
     return DateFormat.yMMMd(Localizations.localeOf(context).toString())
-        .format(DateTime.parse(date));
+        .format(parsedDate);
   }
 
   String _displayDate(String date, BuildContext context) {
@@ -129,19 +131,43 @@ class _AbsenceListScreenState extends State<AbsenceListScreen> {
               Icons.arrow_back_ios,
               color: CustomTheme.blue,
             )),
-        title: FutureBuilder<String>(
-          future: CourseServices.getMainCourse(widget.course.CodeMatiere),
-          builder: (
-            BuildContext context,
-            AsyncSnapshot<String> snapshot,
-          ) {
-            if (snapshot.data == null) {
-              return Text(uiText(context, 'loadingEllipsis'));
-            } else {
-              return Text(snapshot.data!.toUpperCase(),
-                  style: Theme.of(context).textTheme.headlineMedium);
-            }
-          },
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FutureBuilder<String>(
+              future: widget.course.NomMatiere.trim().isNotEmpty
+                  ? Future<String>.value(widget.course.NomMatiere.trim())
+                  : CourseServices.getMainCourse(widget.course.CodeMatiere),
+              builder: (context, snapshot) {
+                if (snapshot.data == null) {
+                  return Text(uiText(context, 'loadingEllipsis'));
+                }
+                final subjectName = snapshot.data!.trim();
+                return Text(
+                  (subjectName.isEmpty
+                          ? widget.course.CodeMatiere
+                          : subjectName)
+                      .toUpperCase(),
+                  style: Theme.of(context).textTheme.headlineMedium,
+                );
+              },
+            ),
+            FutureBuilder<String>(
+              future: widget.course.NomClasse.trim().isNotEmpty
+                  ? Future<String>.value(widget.course.NomClasse.trim())
+                  : CourseServices.getMainClass(widget.course.CodeClasse),
+              builder: (context, snapshot) {
+                if (snapshot.data == null) {
+                  return Text(uiText(context, 'loadingEllipsis'));
+                }
+                final className = snapshot.data!.trim();
+                return Text(
+                  className.isEmpty ? widget.course.CodeClasse : className,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                );
+              },
+            ),
+          ],
         ),
         // bottom: PreferredSize(
         //     preferredSize: Size.zero,
@@ -261,8 +287,10 @@ class absencesList extends StatelessWidget {
   final AbsenceListScreen widget;
 
   String HumanDateFormat(String date, BuildContext context) {
+    final parsedDate = DateTime.tryParse(date);
+    if (parsedDate == null) return date;
     return DateFormat.yMMMd(Localizations.localeOf(context).toString())
-        .format(DateTime.parse(date));
+        .format(parsedDate);
   }
 
   @override

@@ -768,7 +768,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prepareFutureClassCall => 'Prepare a future class attendance call';
 
   @override
-  String get changePassword => 'Change password';
+  String get changePassword => 'Change Password';
 
   @override
   String get signOut => 'Log out';

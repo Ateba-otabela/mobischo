@@ -111,7 +111,10 @@ class _ConvocationDetailState extends State<ConvocationDetail> {
               if (snapshot.data == null) {
                 return Text(uiText(context, 'loadingEllipsis'));
               }
-              return Text(snapshot.data ?? '');
+              final subjectName = snapshot.data?.trim() ?? '';
+              return Text(subjectName.isEmpty
+                  ? widget.convocation.CodeMatiere
+                  : subjectName);
             },
           ),
           subtitle: Text(uiText(context, 'subject')),

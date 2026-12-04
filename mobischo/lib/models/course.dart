@@ -3,6 +3,8 @@
 class Course {
   String CodeEnseignement;
   String CodeMatiere;
+  String NomMatiere;
+  String NomClasse;
   String code;
   String CodeClasse;
   String CodeEtablissement;
@@ -22,6 +24,8 @@ class Course {
   Course({
     required this.CodeEnseignement,
     required this.CodeMatiere,
+    required this.NomMatiere,
+    required this.NomClasse,
     required this.code,
     required this.CodeClasse,
     required this.CodeEtablissement,
@@ -43,6 +47,8 @@ class Course {
     return Course(
         CodeEnseignement: json['CodeEnseignement']?.toString() ?? '',
         CodeMatiere: json['CodeMatiere']?.toString() ?? '',
+        NomMatiere: json['NomMatiere']?.toString() ?? '',
+        NomClasse: json['NomClasse']?.toString() ?? '',
         code: json['code']?.toString() ?? '',
         CodeClasse: json['CodeClasse']?.toString() ?? '',
         CodeEtablissement: json['CodeEtablissement']?.toString() ?? '',

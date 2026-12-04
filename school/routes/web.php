@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
@@ -7,6 +7,7 @@ use App\Http\Controllers\AcademicController;
 use App\Http\Controllers\EtablissementController;
 use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\API;
+use App\Http\Controllers\PublicWebsiteController;
 
 /*
 |--------------------------------------------------------------------------
@@ -19,9 +20,18 @@ use App\Http\Controllers\API;
 |
 */
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [PublicWebsiteController::class, 'home'])->name('public.home');
+Route::get('/how-it-works', [PublicWebsiteController::class, 'howItWorks'])->name('public.how-it-works');
+Route::get('/features', [PublicWebsiteController::class, 'features'])->name('public.features');
+Route::get('/schools', [PublicWebsiteController::class, 'schools'])->name('public.schools');
+Route::get('/parents', [PublicWebsiteController::class, 'parents'])->name('public.parents');
+Route::get('/about', [PublicWebsiteController::class, 'about'])->name('public.about');
+Route::get('/faq', [PublicWebsiteController::class, 'faq'])->name('public.faq');
+Route::get('/contact', [PublicWebsiteController::class, 'contact'])->name('public.contact');
+Route::post('/contact', [PublicWebsiteController::class, 'submitContact'])->name('public.contact.submit');
+Route::get('/privacy-policy', [PublicWebsiteController::class, 'privacy'])->name('public.privacy');
+Route::get('/terms-of-service', [PublicWebsiteController::class, 'terms'])->name('public.terms');
+Route::get('/help-support', [PublicWebsiteController::class, 'support'])->name('public.support');
 
 Route::get('/privacy', function () {
     return view('privacy');
@@ -67,18 +77,22 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class])->gr
 
 
 #school routes
-Route::get('/add_school', [EtablissementController::class, 'add_school'])->name('add_school');
-Route::post('/add_school_complete', [EtablissementController::class, 'add_school_complete'])->name('add_school_complete');
-Route::post('/save_school/{school_id}', [EtablissementController::class, 'save_school'])->name('save_school');
-Route::get('/delete_school/{school_id}', [EtablissementController::class, 'delete_school'])->name('delete_school');
-Route::post('/import_schools', [EtablissementController::class, 'import_schools'])->name('import_schools');
+Route::get('/add_school', [EtablissementController::class, 'add_school'])->name('add_school')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('/add_school_complete', [EtablissementController::class, 'add_school_complete'])->name('add_school_complete')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('/save_school/{school_id}', [EtablissementController::class, 'save_school'])->name('save_school')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('/delete_school/{school_id}', [EtablissementController::class, 'delete_school'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class])
+    ->name('delete_school');
+Route::post('/import_schools', [EtablissementController::class, 'import_schools'])->name('import_schools')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
 
 
 #academic_controller
-Route::get('/add_year',[AcademicController::class,'add_year'])->name('add_year');
-Route::post('/save_year/{year_id}',[AcademicController::class,'save_year'])->name('save_year');
-Route::get('/delete_year/{year_id}',[AcademicController::class,'delete_year'])->name('delete_year');
-Route::post('/add_year_complete',[AcademicController::class,'add_year_complete'])->name('add_year_complete');
+Route::get('/add_year',[AcademicController::class,'add_year'])->name('add_year')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('/save_year/{year_id}',[AcademicController::class,'save_year'])->name('save_year')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('/delete_year/{year_id}', [AcademicController::class, 'delete_year'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class])
+    ->name('delete_year');
+Route::post('/add_year_complete',[AcademicController::class,'add_year_complete'])->name('add_year_complete')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
 Route::get('/sequence_evaluation',[AcademicController::class,'sequence_evaluation'])->name('sequence_evaluation');
 Route::get('/course_home',[AcademicController::class,'course_home'])->name('course_home');
 Route::get('/courses',[AcademicController::class,'courses'])->name('courses');
@@ -89,18 +103,20 @@ Route::get('/notes_home',[AcademicController::class,'notes_home'])->name('notes_
 Route::get('/notes/{CodeClasse}/{CodeEtablissement}',[AcademicController::class,'notes'])->name('notes');
 Route::get('/notes_choose_class',[AcademicController::class,'notes_choose_class'])->name('notes_choose_class');
 Route::get('/sorted_notes',[AcademicController::class,'sorted_notes'])->name('sorted_notes');
-Route::post('/import_classes', [AcademicController::class, 'import_classes'])->name('import_classes');
+Route::post('/import_classes', [AcademicController::class, 'import_classes'])->name('import_classes')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
 Route::post('/import_courses', [AcademicController::class, 'import_courses'])->name('import_courses');
 Route::post('/import_notes', [AcademicController::class, 'import_notes'])->name('import_notes');
 Route::post('/import_enseignements', [AcademicController::class, 'import_enseignements'])->name('import_enseignements');
-Route::post('/import_years', [AcademicController::class, 'import_years'])->name('import_years');
+Route::post('/import_years', [AcademicController::class, 'import_years'])->name('import_years')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
 Route::post('/import_sequences', [AcademicController::class, 'import_sequences'])->name('import_sequences');
 
 #class controller
-Route::get('add_class',[AcademicController::class, 'add_class'])->name('add_class');
-Route::post('add_class_complete',[AcademicController::class, 'add_class_complete'])->name('add_class_complete');
-Route::post('save_class/{class_id}',[AcademicController::class, 'save_class'])->name('save_class');
-Route::get('delete_class/{class_id}',[AcademicController::class, 'delete_class'])->name('delete_class');
+Route::get('add_class',[AcademicController::class, 'add_class'])->name('add_class')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('add_class_complete',[AcademicController::class, 'add_class_complete'])->name('add_class_complete')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('save_class/{class_id}',[AcademicController::class, 'save_class'])->name('save_class')->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class]);
+Route::post('/delete_class/{class_id}', [AcademicController::class, 'delete_class'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureAdministrator::class])
+    ->name('delete_class');
 
 #student controller
 Route::get('add_student_home',[EleveController::class, 'add_student_home'])->name('add_student_home');

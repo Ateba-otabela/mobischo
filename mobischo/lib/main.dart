@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobischo/firebase_options.dart';
 import 'package:mobischo/l10n/app_localizations.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:mobischo/services/mobile_api_service.dart';
@@ -15,44 +16,31 @@ import 'package:mobischo/splash.dart';
 import 'package:mobischo/utils/custom_theme.dart';
 
 Future<void> main() async {
-  HttpOverrides.global = MyHttpOverrides();
-
   WidgetsFlutterBinding.ensureInitialized();
-  var firebaseInitialized = false;
+  HttpOverrides.global = MyHttpOverrides();
+  await Firebase.initializeApp(
+    options: firebaseOptionsForCurrentPlatform(),
+  );
+
   try {
-    await Firebase.initializeApp();
-    firebaseInitialized = true;
+    final notificationService = NotificationService.instance;
+    await notificationService.initialize();
+    notificationService.tokenRefreshes.listen((fcmToken) {
+      unawaited(MobileApiService.registerDevice(
+        fcmToken,
+        MobileApiService.devicePlatform,
+      ));
+    });
+    unawaited(_registerDeviceForStoredSession(notificationService));
   } on FirebaseException catch (error) {
     if (kDebugMode) {
-      debugPrint('Firebase initialization unavailable (${error.code}).');
+      debugPrint(
+          'Firebase Messaging initialization unavailable (${error.code}).');
     }
   } on PlatformException catch (error) {
     if (kDebugMode) {
-      debugPrint('Firebase initialization unavailable (${error.code}).');
-    }
-  }
-
-  if (firebaseInitialized) {
-    try {
-      final notificationService = NotificationService.instance;
-      await notificationService.initialize();
-      notificationService.tokenRefreshes.listen((fcmToken) {
-        unawaited(MobileApiService.registerDevice(
-          fcmToken,
-          MobileApiService.devicePlatform,
-        ));
-      });
-      unawaited(_registerDeviceForStoredSession(notificationService));
-    } on FirebaseException catch (error) {
-      if (kDebugMode) {
-        debugPrint(
-            'Firebase Messaging initialization unavailable (${error.code}).');
-      }
-    } on PlatformException catch (error) {
-      if (kDebugMode) {
-        debugPrint(
-            'Firebase Messaging initialization unavailable (${error.code}).');
-      }
+      debugPrint(
+          'Firebase Messaging initialization unavailable (${error.code}).');
     }
   }
 

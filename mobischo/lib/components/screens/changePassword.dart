@@ -336,8 +336,8 @@ class _ChangePasswordState extends State<ChangePassword> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return PopScope(
-      canPop: true,
+    return WillPopScope(
+      onWillPop: () async => true,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(

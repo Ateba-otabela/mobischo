@@ -114,6 +114,7 @@ class _teacherClassListState extends State<teacherClassList> {
                   child: ListView.builder(
                       itemCount: snapshot.data.length,
                       itemBuilder: (BuildContext context, int index) {
+                        final course = snapshot.data[index];
                         return Padding(
                           padding: const EdgeInsets.all(5.0),
                           child: Container(
@@ -126,33 +127,47 @@ class _teacherClassListState extends State<teacherClassList> {
                                 color: CustomTheme.blue,
                               ),
                               title: FutureBuilder<String>(
-                                future: CourseServices.getMainCourse(
-                                    snapshot.data[index].CodeMatiere),
+                                future: course.NomMatiere.trim().isNotEmpty
+                                    ? Future<String>.value(
+                                        course.NomMatiere.trim())
+                                    : CourseServices.getMainCourse(
+                                        course.CodeMatiere),
                                 builder: (
                                   BuildContext context,
-                                  AsyncSnapshot<String> snapshot,
+                                  AsyncSnapshot<String> subjectSnapshot,
                                 ) {
-                                  if (snapshot.data == null) {
+                                  if (subjectSnapshot.data == null) {
                                     return Text(
                                         uiText(context, 'loadingEllipsis'));
                                   } else {
-                                    return Text(snapshot.data ?? "");
+                                    final subjectName =
+                                        subjectSnapshot.data?.trim() ?? '';
+                                    return Text(subjectName.isEmpty
+                                        ? course.CodeMatiere
+                                        : subjectName);
                                   }
                                 },
                               ),
                               subtitle: FutureBuilder<String>(
-                                future: CourseServices.getMainClass(
-                                    snapshot.data[index].CodeClasse),
+                                future: course.NomClasse.trim().isNotEmpty
+                                    ? Future<String>.value(
+                                        course.NomClasse.trim())
+                                    : CourseServices.getMainClass(
+                                        course.CodeClasse),
                                 builder: (
                                   BuildContext context,
-                                  AsyncSnapshot<String> snapshot,
+                                  AsyncSnapshot<String> classSnapshot,
                                 ) {
-                                  if (snapshot.data == null) {
+                                  if (classSnapshot.data == null) {
                                     return Text(
                                         uiText(context, 'loadingEllipsis'));
                                   } else {
+                                    final className =
+                                        classSnapshot.data?.trim() ?? '';
                                     return Text(
-                                      snapshot.data ?? "",
+                                      className.isEmpty
+                                          ? course.CodeClasse
+                                          : className,
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium,
@@ -170,7 +185,7 @@ class _teacherClassListState extends State<teacherClassList> {
                                     MaterialPageRoute(
                                         builder: ((context) =>
                                             AbsenceListScreen(
-                                                course: snapshot.data[index],
+                                                course: course,
                                                 user: widget.widget.user))));
                               },
                             ),

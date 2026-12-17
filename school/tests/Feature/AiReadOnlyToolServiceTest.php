@@ -133,6 +133,8 @@ class AiReadOnlyToolServiceTest extends TestCase
             $table->string('CodeMatiere')->nullable();
             $table->string('CodeEnseignement')->nullable();
             $table->string('CodeEtablissement')->nullable();
+            $table->string('document_path')->nullable();
+            $table->string('document_name')->nullable();
         });
         Schema::create('ai_conversations', function (Blueprint $table) {
             $table->id();

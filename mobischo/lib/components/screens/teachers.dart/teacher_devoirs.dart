@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobischo/models/course.dart';
 import 'package:mobischo/models/devoir.dart';
@@ -6,6 +9,7 @@ import 'package:mobischo/l10n/ui_text.dart';
 import 'package:mobischo/services/courses.dart';
 import 'package:mobischo/services/devoir_service.dart';
 import 'package:mobischo/utils/custom_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class TeacherDevoirsScreen extends StatefulWidget {
   final User user;
@@ -117,6 +121,8 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
     DateTime selectedDate = DateTime.now();
+    Uint8List? attachmentBytes;
+    String? attachmentName;
 
     final created = await showDialog<bool>(
       context: context,
@@ -146,6 +152,72 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  StatefulBuilder(
+                    builder: (attachmentContext, setAttachmentState) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.attach_file,
+                                color: CustomTheme.blue),
+                            title: Text(attachmentName ??
+                                uiText(context, 'openAttachedDocument')),
+                            subtitle: attachmentName == null
+                                ? null
+                                : TextButton(
+                                    onPressed: submitting
+                                        ? null
+                                        : () => setAttachmentState(() {
+                                              attachmentBytes = null;
+                                              attachmentName = null;
+                                            }),
+                                    child: const Text('Remove'),
+                                  ),
+                            onTap: submitting
+                                ? null
+                                : () async {
+                                    final result =
+                                        await FilePicker.platform.pickFiles(
+                                      withData: true,
+                                      allowedExtensions: const [
+                                        'pdf',
+                                        'doc',
+                                        'docx',
+                                        'ppt',
+                                        'pptx',
+                                        'xls',
+                                        'xlsx',
+                                        'jpg',
+                                        'jpeg',
+                                        'png',
+                                        'txt',
+                                        'zip',
+                                      ],
+                                    );
+                                    final file = result?.files.single;
+                                    if (file == null ||
+                                        file.bytes == null ||
+                                        file.size > 10 * 1024 * 1024) {
+                                      if (!mounted) return;
+                                      scaffoldMessenger?.showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              'Choose a file smaller than 10 MB.'),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    setAttachmentState(() {
+                                      attachmentBytes = file.bytes;
+                                      attachmentName = file.name;
+                                    });
+                                  },
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(uiText(context, 'homeworkDueDate')),
@@ -197,6 +269,8 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
                           titre: titleController.text.trim(),
                           description: descriptionController.text.trim(),
                           dateDuDevoir: _formatDate(selectedDate),
+                          documentBytes: attachmentBytes,
+                          documentName: attachmentName,
                         );
                         if (!dialogNavigator.mounted) return;
                         if (success) {
@@ -395,6 +469,31 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      trailing: (devoir.documentUrl ?? '').trim().isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: uiText(context, 'openAttachedDocument'),
+                              icon: const Icon(Icons.attach_file,
+                                  color: CustomTheme.blue),
+                              onPressed: () async {
+                                final uri =
+                                    Uri.tryParse(devoir.documentUrl ?? '');
+                                if (uri != null &&
+                                    ['http', 'https']
+                                        .contains(uri.scheme.toLowerCase()) &&
+                                    await launchUrl(uri,
+                                        mode: LaunchMode.externalApplication)) {
+                                  return;
+                                }
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        uiText(context, 'documentOpenError')),
+                                  ),
+                                );
+                              },
+                            ),
                     ),
                   );
                 },

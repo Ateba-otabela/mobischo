@@ -60,8 +60,8 @@ android {
         manifestPlaceholders = [applicationName: "androidx.multidex.MultiDexApplication"]
         targetSdkVersion flutter.targetSdkVersion
 //        targetSdkVersion 30
-        versionCode 17
-        versionName "1.0.4"
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
     }
 
     signingConfigs {

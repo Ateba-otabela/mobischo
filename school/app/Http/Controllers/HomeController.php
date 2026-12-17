@@ -43,7 +43,7 @@ class HomeController extends Controller
         // dd($array);
 
   
-        if($user->admin){
+        if ((bool) $user->admin || $user->account_type === 'administrateur') {
             $schools = Etablissement::all();
             $students = Eleve::all();
             $administrateurs = User::where('admin','=',1)->get();

@@ -254,14 +254,14 @@
                                                     </div>
                                                 </div>
 
-                                                <form action="{{ route('login') }}" method="POST">
+                                                <form action="{{ route('login', [], false) }}" method="POST">
                                                     @csrf
 
                                                     <div class="form-group mb-50">
                                                         <label class="text-bold-600" for="exampleInputEmail1">Nom d'utilisateur</label>
                                                         <input id="login" type="text" class="form-control @error('login') is-invalid @enderror" name="login" value="{{ old('login') }}" required autofocus autofocus>
                                                     </div>
-                                                        @error('phone')
+                                                        @error('login')
                                                             <span class="invalid-feedback" role="alert">
                                                                 <strong>{{ $message }}</strong>
                                                             </span>

@@ -10,6 +10,8 @@ class Devoir {
   String CodeMatiere;
   String CodeEnseignement;
   String CodeEtablissement;
+  String documentName;
+  String? documentUrl;
   String created_at;
   String updated_at;
 
@@ -23,6 +25,8 @@ class Devoir {
     required this.CodeMatiere,
     required this.CodeEnseignement,
     required this.CodeEtablissement,
+    this.documentName = '',
+    this.documentUrl,
     required this.created_at,
     required this.updated_at,
   });
@@ -38,6 +42,8 @@ class Devoir {
       CodeMatiere: json['CodeMatiere'] as String? ?? '',
       CodeEnseignement: json['CodeEnseignement'] as String? ?? '',
       CodeEtablissement: json['CodeEtablissement'] as String? ?? '',
+      documentName: json['document_name'] as String? ?? '',
+      documentUrl: json['document_url'] as String?,
       created_at: json['created_at'] as String? ?? '',
       updated_at: json['updated_at'] as String? ?? '',
     );

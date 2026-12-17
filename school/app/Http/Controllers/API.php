@@ -992,7 +992,6 @@ class API extends Controller
 
             $availableSequenceCodes = DB::table('notes')
                 ->where('CodeEleve', $student->CodeEleve)
-                ->where('CodeAnnee', $student->CodeAnnee)
                 ->whereNotNull('valeur')
                 ->get(['CodeEvaluation', 'valeur'])
                 ->filter(function ($mark) {
@@ -1034,13 +1033,13 @@ class API extends Controller
                 return response()->json(['error' => 'Sequence not found.'], 404);
             }
 
-            return DB::table('notes as n')
+            $rows = DB::table('notes as n')
                 ->leftJoin('enseignements as e', 'e.CodeEnseignement', '=', 'n.CodeEnseignement')
                 ->leftJoin('matieres as m', 'm.CodeMatiere', '=', 'e.CodeMatiere')
                 ->where('n.CodeEleve', $student->CodeEleve)
-                ->where('n.CodeAnnee', $student->CodeAnnee)
                 ->where('n.CodeEvaluation', $codeEvaluation)
                 ->orderBy('m.LibelleMatiere')
+                ->orderBy('e.CodeMatiere')
                 ->orderBy('n.CodeEnseignement')
                 ->orderBy('n.id')
                 ->get([
@@ -1056,6 +1055,56 @@ class API extends Controller
                     'n.Total',
                     'n.Dateeng',
                 ]);
+
+            if (strtolower(trim((string) ($request->user()->account_type ?? ''))) !== 'parent') {
+                return $rows;
+            }
+
+            $subjectEvaluationKey = static function ($note) {
+                $subjectCode = trim((string) ($note->CodeMatiere ?? ''));
+                if ($subjectCode === '') {
+                    $subjectCode = 'teaching:'.(string) $note->CodeEnseignement;
+                }
+
+                return serialize([
+                    (string) $note->CodeEleve,
+                    (string) $note->CodeEvaluation,
+                    $subjectCode,
+                ]);
+            };
+
+            $gradeGroups = $rows->groupBy(static function ($note) use ($subjectEvaluationKey) {
+                return serialize([
+                    $subjectEvaluationKey($note),
+                    $note->CodeAppreciation,
+                    $note->valeur,
+                    $note->coef,
+                    $note->Total,
+                ]);
+            });
+
+            $conflictingKeys = $gradeGroups
+                ->groupBy(static function ($notes) use ($subjectEvaluationKey) {
+                    return $subjectEvaluationKey($notes->first());
+                })
+                ->filter(static function ($grades) {
+                    return $grades->count() > 1;
+                })
+                ->keys()
+                ->flip();
+
+            return $gradeGroups->map(function ($notes) use ($subjectEvaluationKey, $conflictingKeys) {
+                $note = $notes->first();
+                $note->grade_conflict = $conflictingKeys->has($subjectEvaluationKey($note));
+
+                if ($notes->count() > 1) {
+                    $note->source_note_ids = $notes->pluck('id')->unique()->values();
+                    $note->source_teaching_codes = $notes->pluck('CodeEnseignement')->unique()->values();
+                    $note->source_dates = $notes->pluck('Dateeng')->unique()->values();
+                }
+
+                return $note;
+            })->values();
         }
 
         if ($action == 'GET_COURSE_YEAR_MARKS') {

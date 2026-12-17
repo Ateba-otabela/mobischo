@@ -1,8 +1,10 @@
 // ignore_for_file: avoid_print, non_constant_identifier_names, constant_identifier_names
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:mobischo/models/devoir.dart';
+import 'package:mobischo/services/mobile_api_service.dart';
 
 class DevoirServices {
   static const ROOT = 'https://mobischo.com/api/school_manager';
@@ -68,15 +70,34 @@ class DevoirServices {
     required String titre,
     required String description,
     required String dateDuDevoir,
+    Uint8List? documentBytes,
+    String? documentName,
   }) async {
-    final response = await http.post(Uri.parse(ROOT), body: {
+    if ((documentBytes == null) != (documentName == null)) {
+      throw ArgumentError('Both document bytes and name are required.');
+    }
+
+    final fields = <String, String>{
       'action': CREATE_TEACHER_DEVOIR_ACTION,
       'teacher_code': teacherCode,
       'CodeEnseignement': codeEnseignement,
       'titre': titre,
       'description': description,
       'dateDuDevoir': dateDuDevoir,
-    });
+    };
+
+    final response = documentBytes == null
+        ? await http.post(Uri.parse(ROOT), body: fields)
+        : await MobileApiService.postMultipart(
+            '/school_manager',
+            fields: fields,
+            file: http.MultipartFile.fromBytes(
+              'document',
+              documentBytes,
+              filename: documentName,
+            ),
+            headers: const {'Accept': 'application/json'},
+          );
     if (response.statusCode != 201) return false;
     final decoded = json.decode(response.body);
     return decoded is Map<String, dynamic> && decoded['id'] != null;

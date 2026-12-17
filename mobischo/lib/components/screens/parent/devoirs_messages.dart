@@ -8,6 +8,7 @@ import 'package:mobischo/services/devoir_service.dart';
 import 'package:mobischo/services/students_services.dart';
 import 'package:mobischo/utils/custom_theme.dart';
 import 'package:mobischo/utils/student_display_name.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 enum _SortDirection { newest, oldest }
 
@@ -440,6 +441,18 @@ class _AssignmentCard extends StatelessWidget {
 
   const _AssignmentCard({required this.assignment});
 
+  Future<void> _openAttachment(BuildContext context) async {
+    final rawUrl = assignment.documentUrl?.trim() ?? '';
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || !['http', 'https'].contains(uri.scheme.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(uiText(context, 'documentOpenError'))),
+      );
+      return;
+    }
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -486,6 +499,18 @@ class _AssignmentCard extends StatelessWidget {
                   },
                 ),
                 style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            if ((assignment.documentUrl ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => _openAttachment(context),
+                icon: const Icon(Icons.attach_file),
+                label: Text(
+                  assignment.documentName.trim().isNotEmpty
+                      ? assignment.documentName
+                      : uiText(context, 'openAttachedDocument'),
+                ),
               ),
             ],
           ],

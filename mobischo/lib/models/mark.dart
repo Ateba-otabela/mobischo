@@ -32,7 +32,7 @@ class Mark {
           (json['CodeEnseignement'] ?? json['Codeenseignement'])?.toString() ??
               '',
       CodeEleve: json['CodeEleve']?.toString() ?? '',
-      CodeEvaluation: json['CodeEvaluation']?.toString() ?? '',
+      CodeEvaluation: json['CodeEvaluation']?.toString().trim() ?? '',
       CodeAppreciation: json['CodeAppreciation']?.toString() ?? '',
       valeur: json['valeur']?.toString() ?? '',
       coef: json['coef']?.toString() ?? '',

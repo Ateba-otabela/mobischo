@@ -1474,6 +1474,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get openAttachedDocument => 'Ouvrir le document joint';
 
   @override
+  String get downloadAttachment => 'Télécharger la pièce jointe';
+
+  @override
+  String get attachmentDownloaded =>
+      'Fichier enregistré dans le dossier sélectionné.';
+
+  @override
+  String get attachmentDownloadFailed =>
+      'Impossible de télécharger la pièce jointe.';
+
+  @override
   String get noAlertsToProcess => 'Aucune alerte d’investigation à traiter.';
 
   @override
@@ -1753,7 +1764,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get submissionDate => 'Date de soumission';
 
   @override
-  String get marksBySemesters => 'Notes — Séquences';
+  String get marksBySemesters => 'Sélectionner une séquence';
 
   @override
   String get marksAvailable => 'Notes disponibles';

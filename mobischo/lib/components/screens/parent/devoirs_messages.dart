@@ -1,4 +1,7 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:mobischo/components/screens/parent/ParentConvocation.dart';
 import 'package:mobischo/models/devoir.dart';
 import 'package:mobischo/models/student.dart';
@@ -8,7 +11,6 @@ import 'package:mobischo/services/devoir_service.dart';
 import 'package:mobischo/services/students_services.dart';
 import 'package:mobischo/utils/custom_theme.dart';
 import 'package:mobischo/utils/student_display_name.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 enum _SortDirection { newest, oldest }
 
@@ -441,16 +443,73 @@ class _AssignmentCard extends StatelessWidget {
 
   const _AssignmentCard({required this.assignment});
 
-  Future<void> _openAttachment(BuildContext context) async {
+  Future<void> _downloadAttachment(BuildContext context) async {
+    final successMessage = uiText(context, 'attachmentDownloaded');
+    final failureMessage = uiText(context, 'attachmentDownloadFailed');
     final rawUrl = assignment.documentUrl?.trim() ?? '';
     final uri = Uri.tryParse(rawUrl);
     if (uri == null || !['http', 'https'].contains(uri.scheme.toLowerCase())) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(uiText(context, 'documentOpenError'))),
+        SnackBar(content: Text(failureMessage)),
       );
       return;
     }
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+
+    final rawName = assignment.documentName.trim().isNotEmpty
+        ? assignment.documentName.trim()
+        : uri.pathSegments.isNotEmpty
+            ? uri.pathSegments.last
+            : 'homework-${assignment.id}';
+    final safeName = rawName.split(RegExp(r'[/\\]')).last.trim();
+    final usableName =
+        safeName.isEmpty ? 'homework-${assignment.id}' : safeName;
+    final extensionIndex = usableName.lastIndexOf('.');
+    final fileExtension =
+        extensionIndex > 0 ? usableName.substring(extensionIndex + 1) : '';
+    final fileName = (extensionIndex > 0
+            ? usableName.substring(0, extensionIndex)
+            : usableName)
+        .trim();
+
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 60));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+            'Attachment download returned HTTP ${response.statusCode}.');
+      }
+
+      final savedLocation = await FilePicker.platform.saveFile(
+        fileName: '$fileName${fileExtension.isEmpty ? '' : '.$fileExtension'}',
+        type: fileExtension.isEmpty ? FileType.any : FileType.custom,
+        allowedExtensions:
+            fileExtension.isEmpty ? null : <String>[fileExtension],
+        initialDirectory: !kIsWeb &&
+                defaultTargetPlatform == TargetPlatform.android
+            ? 'content://com.android.externalstorage.documents/document/primary%3ADownload'
+            : null,
+        bytes: response.bodyBytes,
+      );
+      if (!kIsWeb && (savedLocation == null || savedLocation.trim().isEmpty)) {
+        return;
+      }
+
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(successMessage)),
+      );
+    } on Exception catch (error) {
+      debugPrint('Homework attachment download failed: $error');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureMessage)),
+      );
+    } on UnsupportedError catch (error) {
+      debugPrint('Homework attachment download is unsupported: $error');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureMessage)),
+      );
+    }
   }
 
   @override
@@ -504,12 +563,12 @@ class _AssignmentCard extends StatelessWidget {
             if ((assignment.documentUrl ?? '').trim().isNotEmpty) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                onPressed: () => _openAttachment(context),
-                icon: const Icon(Icons.attach_file),
+                onPressed: () => _downloadAttachment(context),
+                icon: const Icon(Icons.download_outlined),
                 label: Text(
                   assignment.documentName.trim().isNotEmpty
                       ? assignment.documentName
-                      : uiText(context, 'openAttachedDocument'),
+                      : uiText(context, 'downloadAttachment'),
                 ),
               ),
             ],

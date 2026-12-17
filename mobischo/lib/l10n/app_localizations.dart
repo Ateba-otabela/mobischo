@@ -2810,6 +2810,24 @@ abstract class AppLocalizations {
   /// **'Open attached document'**
   String get openAttachedDocument;
 
+  /// No description provided for @downloadAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'Download attachment'**
+  String get downloadAttachment;
+
+  /// No description provided for @attachmentDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'File saved in the selected folder.'**
+  String get attachmentDownloaded;
+
+  /// No description provided for @attachmentDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to download the attachment.'**
+  String get attachmentDownloadFailed;
+
   /// No description provided for @noAlertsToProcess.
   ///
   /// In en, this message translates to:
@@ -3313,7 +3331,7 @@ abstract class AppLocalizations {
   /// No description provided for @marksBySemesters.
   ///
   /// In en, this message translates to:
-  /// **'Grades — Assessment periods'**
+  /// **'Select a sequence'**
   String get marksBySemesters;
 
   /// No description provided for @marksAvailable.

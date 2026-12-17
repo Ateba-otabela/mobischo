@@ -71,7 +71,7 @@ class _MarkScreenState extends State<MarkScreen> {
       ]);
 
       final courses = results[0] as List<Course>;
-      final years = results[1] as List<Year>;
+      final years = Year.newestFirst(results[1] as List<Year>);
       final sequences = results[2] as List<SequenceEvaluation>;
 
       await Future.wait([
@@ -182,7 +182,7 @@ class _MarkScreenState extends State<MarkScreen> {
     final year = _selectedYear;
     final sequence = _selectedSequence;
 
-    if (course == null || year == null || sequence == null) {
+    if (course == null || sequence == null) {
       if (mounted) {
         setState(() {
           _loadingMarks = false;
@@ -194,12 +194,14 @@ class _MarkScreenState extends State<MarkScreen> {
     try {
       final students =
           await StudentServices.getCourseStudents(course.CodeClasse);
+      final marks = year == null
+          ? <Mark>[]
+          : _marksBySequence[sequence.CodeEvaluation.toString()] ?? <Mark>[];
 
       if (!mounted) return;
       setState(() {
-        _marks =
-            _marksBySequence[sequence.CodeEvaluation.toString()] ?? <Mark>[];
         _students = students;
+        _marks = marks;
         _loadingMarks = false;
       });
     } catch (_) {
@@ -485,7 +487,7 @@ class _MarkScreenState extends State<MarkScreen> {
                                       color: CustomTheme.blue))
                               : _error != null
                                   ? Center(child: Text(_error!))
-                                  : (_students.isEmpty || _marks.isEmpty)
+                                  : _students.isEmpty
                                       ? Center(
                                           child: Padding(
                                             padding: const EdgeInsets.all(24),
@@ -554,6 +556,8 @@ class _MarkScreenState extends State<MarkScreen> {
                                                     color: CustomTheme.blue),
                                                 title: Text(
                                                     '${student.Nom} ${student.Prenom}'),
+                                                subtitle:
+                                                    Text(student.CodeEleve),
                                                 trailing: Text(
                                                   existingMark.valeur == '—'
                                                       ? '—'

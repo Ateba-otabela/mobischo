@@ -2687,8 +2687,7 @@ class API extends Controller
             $description = trim((string) $request->input('description', ''));
             $dateDuDevoir = trim((string) $request->input('dateDuDevoir', ''));
 
-            if ($teacherCode === '' || $codeEnseignement === '' || $titre === ''
-                || $dateDuDevoir === '') {
+            if ($teacherCode === '' || $codeEnseignement === '') {
                 return response()->json(['message' => 'Missing devoir fields'], 422);
             }
 
@@ -2703,16 +2702,47 @@ class API extends Controller
                 return response()->json(['message' => 'Unauthorized'], 403);
             }
 
-            $devoir = Devoir::create([
-                'titre' => $titre,
-                'description' => $description,
-                'dateDuDevoir' => $dateDuDevoir,
-                'code' => $teacherCode,
-                'CodeClasse' => $course->CodeClasse,
-                'CodeMatiere' => $course->CodeMatiere,
-                'CodeEnseignement' => $course->CodeEnseignement,
-                'CodeEtablissement' => $course->CodeEtablissement,
+            $request->validate([
+                'titre' => 'required|string|max:255',
+                'description' => 'nullable|string|max:10000',
+                'dateDuDevoir' => 'required|date_format:Y-m-d',
+                'document' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,txt,zip|max:10240',
             ]);
+
+            $documentPath = null;
+            try {
+                if ($request->hasFile('document')) {
+                    $documentPath = $request->file('document')->store('teacher-devoirs', 'public');
+                    if ($documentPath === false) {
+                        throw new \RuntimeException('Homework document storage failed.');
+                    }
+                }
+
+                $devoir = Devoir::create([
+                    'titre' => $titre,
+                    'description' => $description,
+                    'dateDuDevoir' => $dateDuDevoir,
+                    'code' => $teacherCode,
+                    'CodeClasse' => $course->CodeClasse,
+                    'CodeMatiere' => $course->CodeMatiere,
+                    'CodeEnseignement' => $course->CodeEnseignement,
+                    'CodeEtablissement' => $course->CodeEtablissement,
+                    'document_path' => $documentPath,
+                    'document_name' => $request->hasFile('document')
+                        ? $request->file('document')->getClientOriginalName()
+                        : null,
+                ]);
+            } catch (\Throwable $exception) {
+                if (is_string($documentPath) && $documentPath !== '') {
+                    Storage::disk('public')->delete($documentPath);
+                }
+                Log::warning('Teacher homework could not be stored.', [
+                    'teacher_code' => $teacherCode,
+                    'exception_type' => get_class($exception),
+                ]);
+
+                return response()->json(['message' => 'Unable to create homework'], 500);
+            }
 
             $subjectLabel = trim((string) ($course->matiere?->LibelleMatiere ?? ''));
             $dispatcher = new NotificationDispatchService();

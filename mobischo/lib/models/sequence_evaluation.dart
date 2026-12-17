@@ -12,7 +12,7 @@ class SequenceEvaluation {
   });
 
   factory SequenceEvaluation.fromJson(Map<String, dynamic> json) {
-    final code = int.tryParse(json['CodeEvaluation']?.toString() ?? '');
+    final code = int.tryParse(json['CodeEvaluation']?.toString().trim() ?? '');
     final label = json['LibelleEvaluation']?.toString() ?? '';
     final availability = json['hasMarks'] ?? json['has_marks'];
     if (code == null || label.trim().isEmpty) {

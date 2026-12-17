@@ -1447,6 +1447,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openAttachedDocument => 'Open attached document';
 
   @override
+  String get downloadAttachment => 'Download attachment';
+
+  @override
+  String get attachmentDownloaded => 'File saved in the selected folder.';
+
+  @override
+  String get attachmentDownloadFailed => 'Unable to download the attachment.';
+
+  @override
   String get noAlertsToProcess => 'No investigation alerts to process.';
 
   @override
@@ -1726,7 +1735,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get submissionDate => 'Submission date';
 
   @override
-  String get marksBySemesters => 'Grades — Assessment periods';
+  String get marksBySemesters => 'Select a sequence';
 
   @override
   String get marksAvailable => 'Grades available';

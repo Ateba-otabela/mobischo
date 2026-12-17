@@ -120,6 +120,8 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
 
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
+    final documentTooLargeMessage = uiText(context, 'documentTooLarge');
+    final documentReadErrorMessage = uiText(context, 'documentReadError');
     DateTime selectedDate = DateTime.now();
     Uint8List? attachmentBytes;
     String? attachmentName;
@@ -162,7 +164,7 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
                             leading: const Icon(Icons.attach_file,
                                 color: CustomTheme.blue),
                             title: Text(attachmentName ??
-                                uiText(context, 'openAttachedDocument')),
+                                uiText(context, 'addDocumentOrPhoto')),
                             subtitle: attachmentName == null
                                 ? null
                                 : TextButton(
@@ -172,13 +174,15 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
                                               attachmentBytes = null;
                                               attachmentName = null;
                                             }),
-                                    child: const Text('Remove'),
+                                    child:
+                                        Text(uiText(context, 'deleteDocument')),
                                   ),
                             onTap: submitting
                                 ? null
                                 : () async {
                                     final result =
                                         await FilePicker.platform.pickFiles(
+                                      type: FileType.custom,
                                       withData: true,
                                       allowedExtensions: const [
                                         'pdf',
@@ -195,15 +199,25 @@ class _TeacherDevoirsScreenState extends State<TeacherDevoirsScreen> {
                                         'zip',
                                       ],
                                     );
-                                    final file = result?.files.single;
-                                    if (file == null ||
-                                        file.bytes == null ||
-                                        file.size > 10 * 1024 * 1024) {
+                                    if (result == null ||
+                                        result.files.isEmpty) {
+                                      return;
+                                    }
+                                    final file = result.files.single;
+                                    if (file.size > 10 * 1024 * 1024) {
                                       if (!mounted) return;
                                       scaffoldMessenger?.showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                              'Choose a file smaller than 10 MB.'),
+                                        SnackBar(
+                                          content: Text(documentTooLargeMessage),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    if (file.bytes == null) {
+                                      if (!mounted) return;
+                                      scaffoldMessenger?.showSnackBar(
+                                        SnackBar(
+                                          content: Text(documentReadErrorMessage),
                                         ),
                                       );
                                       return;

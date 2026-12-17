@@ -724,6 +724,12 @@ String uiText(
       return l10n.parentReportedAbsent;
     case 'openAttachedDocument':
       return l10n.openAttachedDocument;
+    case 'downloadAttachment':
+      return l10n.downloadAttachment;
+    case 'attachmentDownloaded':
+      return l10n.attachmentDownloaded;
+    case 'attachmentDownloadFailed':
+      return l10n.attachmentDownloadFailed;
     case 'noAlertsToProcess':
       return l10n.noAlertsToProcess;
     case 'teacherCallsTitle':
